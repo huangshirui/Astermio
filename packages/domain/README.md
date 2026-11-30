@@ -1,13 +1,13 @@
 # packages/domain
 
-AISR Atlas 的核心领域模型（Domain Model）与规则层。
+Astermio 星图 的核心领域模型（Domain Model）与规则层。
 
 当前 **Workbench V0.2（工作台 V0.2）** 已开始承担 Web、后续 API 与 MCP 共用的实际领域行为。
 
 当前实现包括：
 
 - Core Unit / Relationship / Facet Types（核心单元 / 关系 / 侧面类型）；
-- Atlas 多层自描述 Synthetic Seed（合成种子数据）；
+- Astermio 多层自描述 Synthetic Seed（合成种子数据）；
 - Root Unit（根单元）唯一性；
 - Parent（父级）存在性；
 - Containment Cycle（包含关系循环）校验；

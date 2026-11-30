@@ -2,7 +2,7 @@
 
 ## 1. 三层分离
 
-AISR Atlas V0.1 必须严格区分三类数据：
+Astermio 星图 V0.1 必须严格区分三类数据：
 
 ### 1.1 规范模型（Canonical Model）
 

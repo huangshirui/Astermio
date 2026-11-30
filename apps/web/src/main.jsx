@@ -16,12 +16,12 @@ async function bootstrap() {
       </StrictMode>,
     );
   } catch (cause) {
-    console.error('Atlas failed to initialize', cause);
+    console.error('Astermio failed to initialize', cause);
     root.render(
       <main className="startup-error">
         <section>
           <span>Online Experience</span>
-          <h1>Atlas could not load its online state.</h1>
+          <h1>Astermio could not load its online state.</h1>
           <p>{cause instanceof Error ? cause.message : 'Unknown startup error.'}</p>
           <button type="button" onClick={() => window.location.reload()}>Reload</button>
         </section>

@@ -69,7 +69,7 @@ const synced = syncDraftLayoutFromPublished(movedPublished);
 assert.equal(layoutEntry(synced.draft.layout, 'atlas.web').x, 88, 'empty Draft should inherit current Published personal layout when entering edit mode');
 
 const edited = structuredClone(initial);
-edited.draft.model = updateUnit(edited.draft.model, 'atlas.web', { name: 'Atlas Web Updated' });
+edited.draft.model = updateUnit(edited.draft.model, 'atlas.web', { name: 'Astermio Web Updated' });
 const published = publishExperienceState(edited);
 assert.equal(published.published.revisionId, 'revision.atlas.2');
 assert.equal(diffModels(published.published.model, published.draft.model).length, 0, 'Publish must leave a clean Draft based on the new Revision');

@@ -1,10 +1,18 @@
-import { createInitialExperienceState } from '@aisr-atlas/domain';
+import { createInitialExperienceState } from '@astermio/domain';
 
+// Legacy storage namespace is intentionally retained to preserve existing local data.
 const STORAGE_SLOT = 'aisr-atlas.experience.v0.3';
 const PREVIOUS_STORAGE_SLOT = 'aisr-atlas.experience.v0.2';
 const WORKSPACE_ID = 'atlas';
-const REMOTE_PERSISTENCE = import.meta.env.VITE_ATLAS_PERSISTENCE === 'remote';
-const API_BASE_URL = (import.meta.env.VITE_ATLAS_API_BASE_URL ?? '').replace(/\/$/, '');
+const REMOTE_PERSISTENCE = (
+  import.meta.env.VITE_ASTERMIO_PERSISTENCE
+    ?? import.meta.env.VITE_ATLAS_PERSISTENCE
+) === 'remote';
+const API_BASE_URL = (
+  import.meta.env.VITE_ASTERMIO_API_BASE_URL
+    ?? import.meta.env.VITE_ATLAS_API_BASE_URL
+    ?? ''
+).replace(/\/$/, '');
 
 let remoteState = null;
 let remoteVersion = null;
@@ -35,21 +43,21 @@ async function responseJson(response) {
   const payload = await response.json().catch(() => null);
   if (response.ok) return payload;
 
-  const error = new Error(payload?.error?.message ?? `Atlas API request failed (${response.status}).`);
+  const error = new Error(payload?.error?.message ?? `Astermio API request failed (${response.status}).`);
   error.code = payload?.error?.code ?? 'api_error';
   error.currentVersion = payload?.error?.details?.current_version ?? null;
   throw error;
 }
 
 function reportPersistenceFailure(cause) {
-  console.error('Atlas online persistence failed', cause);
+  console.error('Astermio online persistence failed', cause);
   if (persistenceFailureShown) return;
   persistenceFailureShown = true;
 
   const conflict = cause?.code === 'version_conflict';
   const message = conflict
-    ? 'Atlas changed in another browser session. Reload this page before continuing so newer online state is not overwritten.'
-    : 'Atlas could not save to the online store. Reload after the connection is restored; the page will not silently switch to local storage.';
+    ? 'Astermio changed in another browser session. Reload this page before continuing so newer online state is not overwritten.'
+    : 'Astermio could not save to the online store. Reload after the connection is restored; the page will not silently switch to local storage.';
 
   window.alert(message);
   if (conflict) window.location.reload();
@@ -77,7 +85,7 @@ export async function initializePersistence() {
 export function loadExperienceState() {
   if (!REMOTE_PERSISTENCE) return loadLocalState();
   if (!remoteState) {
-    throw new Error('Online Atlas state has not been initialized.');
+    throw new Error('Online Astermio state has not been initialized.');
   }
   return remoteState;
 }

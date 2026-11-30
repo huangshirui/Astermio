@@ -1,16 +1,16 @@
-# AISR Atlas V0.1 需求基线
+# Astermio 星图 V0.1 需求基线
 
 > 状态：Baseline / 待 Schema 实现
 
 ## 1. 产品定位
 
-AISR Atlas 是独立项目，不以 LifeSpace 作为底座。它是一个面向人类（Human）与 AI 的系统地图 / 协作控制面（System Atlas / Collaboration Control Plane），用于统一理解一个工作区（Workspace）中的架构、开发、部署、运行、运维与人机协作状态。
+Astermio（星图）是面向人类与 AI 的持续协作与项目资产管理工作空间，旨在把项目结构、架构决策、工作进展、交付与运行事实连接起来。Astermio 是独立项目，不以 LifeSpace 作为底座。V0.1 当前先以结构化系统图谱和协作控制面建立最小闭环，不代表完整项目管理与运营能力已经实现。
 
-Atlas 自身应能在被观察系统出现故障时继续运行，因此：
+Astermio 自身应能在被观察系统出现故障时继续运行，因此：
 
-- LifeSpace、ALOHA、HomeMew、Relay、n8n 等都是 Atlas 的被描述 / 被观察对象；
-- Atlas 不依赖 LifeSpace 才能启动或登录；
-- 业务系统也不应把 Atlas 作为运行时强依赖。
+- LifeSpace、ALOHA、HomeMew、Relay、n8n 等都是 Astermio 的被描述 / 被观察对象；
+- Astermio 不依赖 LifeSpace 才能启动或登录；
+- 业务系统也不应把 Astermio 作为运行时强依赖。
 
 ## 2. V0.1 目标
 

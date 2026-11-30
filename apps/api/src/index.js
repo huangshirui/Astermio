@@ -167,7 +167,7 @@ async function resetState(db, workspaceId) {
 
 async function handleApi(request, env, url) {
   if (!env.DB) {
-    return apiError(503, 'database_unavailable', 'Atlas D1 binding is not configured.');
+    return apiError(503, 'database_unavailable', 'Astermio D1 binding is not configured.');
   }
 
   if (url.pathname === '/api/v1/health' && request.method === 'GET') {
@@ -202,14 +202,14 @@ export default {
         return await handleApi(request, env, url);
       }
       if (env.ASSETS) return env.ASSETS.fetch(request);
-      return new Response('Atlas Web assets are not configured.', { status: 503 });
+      return new Response('Astermio Web assets are not configured.', { status: 503 });
     } catch (cause) {
-      console.error('Atlas request failed', {
+      console.error('Astermio request failed', {
         pathname: url.pathname,
         method: request.method,
         error: cause instanceof Error ? cause.message : String(cause),
       });
-      return apiError(500, 'internal_error', 'Atlas request failed.');
+      return apiError(500, 'internal_error', 'Astermio request failed.');
     }
   },
 };

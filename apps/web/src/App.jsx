@@ -31,12 +31,12 @@ import {
   validateModel,
   validateStateReferences,
   workStateForUnit,
-} from '@aisr-atlas/domain';
+} from '@astermio/domain';
 import { UnitNode } from './UnitNode.jsx';
 import { loadExperienceState, resetExperienceState, saveExperienceState } from './storage.js';
 
 const nodeTypes = { unit: UnitNode };
-const WORKSPACE_OPTIONS = [{ id: 'atlas', name: 'Atlas' }];
+const WORKSPACE_OPTIONS = [{ id: 'atlas', name: 'Astermio 星图' }];
 
 function depthFor(unit, model) {
   let depth = 0;
@@ -407,7 +407,7 @@ function DiffPanel({ changes, onClose }) {
   );
 }
 
-function AtlasWorkbench() {
+function AstermioWorkbench() {
   const [state, setState] = useState(loadExperienceState);
   const [mode, setMode] = useState('published');
   const [selectedUnitId, setSelectedUnitId] = useState(null);
@@ -660,7 +660,7 @@ function AtlasWorkbench() {
   };
 
   const handleReset = () => {
-    if (!window.confirm('Reset local Atlas experience data?')) return;
+    if (!window.confirm('Reset local Astermio experience data?')) return;
     setState(resetExperienceState());
     setMode('published');
     setDiffOpen(false);
@@ -674,7 +674,7 @@ function AtlasWorkbench() {
       <header className="topbar">
         <div className="brand">
           <div className="brand-mark">A</div>
-          <div><strong>Atlas</strong><span>System Atlas / Collaboration Control Plane</span></div>
+          <div><strong>Astermio 星图</strong><span>Human + AI Collaborative Project Workspace</span></div>
         </div>
 
         <div className="topbar__context">
@@ -788,5 +788,5 @@ function AtlasWorkbench() {
 }
 
 export default function App() {
-  return <ReactFlowProvider><AtlasWorkbench /></ReactFlowProvider>;
+  return <ReactFlowProvider><AstermioWorkbench /></ReactFlowProvider>;
 }

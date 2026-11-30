@@ -1,6 +1,6 @@
 # Security Policy（安全策略）
 
-AISR Atlas 是公开仓库（Public Repository），并计划连接架构、研发、部署、运行和运维事实源。安全工作既要保护软件本身，也要保护部署实例可能访问到的私人数据与线上基础设施。
+Astermio 星图 是公开仓库（Public Repository），并计划连接架构、研发、部署、运行和运维事实源。安全工作既要保护软件本身，也要保护部署实例可能访问到的私人数据与线上基础设施。
 
 ## Reporting a vulnerability（报告漏洞）
 
