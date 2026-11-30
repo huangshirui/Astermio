@@ -1,7 +1,7 @@
 {
   "schema_version": "0.1",
   "id": "atlas",
-  "name": "AISR Atlas",
+  "name": "Astermio 星图",
   "root_unit_id": "atlas",
   "current_published_revision_id": null,
   "active_draft_id": "draft.atlas.v0_1",

@@ -1,6 +1,6 @@
 # GitHub Public Repository Hardening Baseline（GitHub 公开仓库加固基线）
 
-本文记录 AISR Atlas 公开仓库（Public Repository）的 GitHub 侧安全与合并策略。它用于让仓库设置可复查、可恢复，并与代码内的 `AGENTS.md`、`SECURITY.md` 和 CI（持续集成）保持一致。
+本文记录 Astermio 星图 公开仓库（Public Repository）的 GitHub 侧安全与合并策略。它用于让仓库设置可复查、可恢复，并与代码内的 `AGENTS.md`、`SECURITY.md` 和 CI（持续集成）保持一致。
 
 > GitHub Settings（仓库设置）不完全存在于 Git 中，因此本文件既记录目标基线，也记录已人工核验的当前状态。无法通过仓库文件直接证明的 UI 设置，应在变更后重新核验并更新本页。
 
@@ -103,7 +103,7 @@ Repository-level（仓库级）的 Merge Commit / Rebase Merge 开关即使保�
 
 ## 7. Deployment and environment secrets（部署与环境密钥）
 
-当 Atlas 开始部署到 Cloudflare 等环境时：
+当 Astermio 开始部署到 Cloudflare 等环境时：
 
 - Secret 只进入 GitHub Actions Secret / Environment Secret / Cloudflare Secret；
 - Account ID、Zone ID、Tunnel ID、Private Route 等非公开资源标识不得因为“不是密码”就直接进入公开仓库；
@@ -125,7 +125,7 @@ Repository-level（仓库级）的 Merge Commit / Rebase Merge 开关即使保�
 
 ## 9. Current baseline parity（当前对齐目标）
 
-Atlas 的初始目标与 `huangshirui/ALOHA-Assistant` 的公开仓库保护策略保持同一安全等级：
+Astermio 的初始目标与 `huangshirui/ALOHA-Assistant` 的公开仓库保护策略保持同一安全等级：
 
 - `AGPL-3.0-or-later`；
 - `AGENTS.md` 公开仓库安全模型；

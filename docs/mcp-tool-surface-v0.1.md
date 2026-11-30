@@ -2,7 +2,7 @@
 
 ## 1. 目标
 
-AISR Atlas 的 AI 能力不绑定某个聊天产品。ChatGPT、其他 Agent 或自动化系统应通过 MCP / Tool（模型上下文协议 / 工具）读取和修改 Atlas。
+Astermio 星图 的 AI 能力不绑定某个聊天产品。ChatGPT、其他 Agent 或自动化系统应通过 MCP / Tool（模型上下文协议 / 工具）读取和修改 Astermio。
 
 AI 不需要“看图识图”，而应直接读取结构化的 Canonical System Graph（规范系统图谱）。
 

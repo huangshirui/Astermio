@@ -1,5 +1,5 @@
 {
-  "name": "@aisr-atlas/web",
+  "name": "@astermio/web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@aisr-atlas/domain": "0.1.0",
+    "@astermio/domain": "0.1.0",
     "@xyflow/react": "12.11.5",
     "react": "19.2.8",
     "react-dom": "19.2.8"

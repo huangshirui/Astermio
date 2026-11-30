@@ -16,7 +16,7 @@
       {
         "schema_version": "0.1",
         "id": "atlas",
-        "name": "AISR Atlas",
+        "name": "Astermio 星图",
         "type": "system",
         "parent_id": null,
         "description": "System map and collaboration control plane.",
@@ -27,28 +27,28 @@
       {
         "schema_version": "0.1",
         "id": "atlas.web",
-        "name": "Atlas Web",
+        "name": "Astermio Web",
         "type": "application",
         "parent_id": "atlas"
       },
       {
         "schema_version": "0.1",
         "id": "atlas.api",
-        "name": "Atlas API",
+        "name": "Astermio API",
         "type": "service",
         "parent_id": "atlas"
       },
       {
         "schema_version": "0.1",
         "id": "atlas.domain",
-        "name": "Atlas Domain",
+        "name": "Astermio Domain",
         "type": "component",
         "parent_id": "atlas"
       },
       {
         "schema_version": "0.1",
         "id": "atlas.mcp",
-        "name": "Atlas MCP",
+        "name": "Astermio MCP",
         "type": "component",
         "parent_id": "atlas"
       }
@@ -84,7 +84,7 @@
         "type": "architecture",
         "state_class": "definition",
         "data": {
-          "role": "system-atlas"
+          "role": "collaborative-project-workspace"
         }
       }
     ]

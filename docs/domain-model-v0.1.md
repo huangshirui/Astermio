@@ -1,8 +1,8 @@
-# AISR Atlas V0.1 领域模型
+# Astermio 星图 V0.1 领域模型
 
 ## 1. 规范系统图谱（Canonical System Graph）
 
-Atlas 的核心不是图片，而是一张结构化、机器可读、可版本化的规范系统图谱（Canonical System Graph）。
+Astermio 的核心不是图片，而是一张结构化、机器可读、可版本化的规范系统图谱（Canonical System Graph）。
 
 其基础抽象为：
 
@@ -21,7 +21,7 @@ Workspace 是 V0.1 的顶层隔离边界。
 
 ## 3. 单元（Unit）
 
-Unit 是 Atlas 中最小的统一系统对象。大框和小框不是两套数据结构。
+Unit 是 Astermio 中最小的统一系统对象。大框和小框不是两套数据结构。
 
 系统、项目、应用、服务、组件、Agent、Workflow、Runtime、Datastore、External System 等都可以是 Unit。
 

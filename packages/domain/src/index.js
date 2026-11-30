@@ -120,21 +120,21 @@ export function createSeedModel() {
     root_unit_id: 'atlas',
     custom_types: { units: [], relationships: [], facets: [] },
     units: [
-      unit('atlas', 'Atlas', 'system', null, 'System atlas and collaboration control plane.'),
-      unit('atlas.web', 'Atlas Web', 'application', 'atlas', 'Human-facing canvas and views.'),
+      unit('atlas', 'Astermio 星图', 'system', null, 'Human + AI collaborative project workspace.'),
+      unit('atlas.web', 'Astermio Web', 'application', 'atlas', 'Human-facing canvas and views.'),
       unit('atlas.web.canvas', 'Canvas', 'component', 'atlas.web', 'Interactive structural canvas.'),
       unit('atlas.web.inspector', 'Inspector', 'component', 'atlas.web', 'Contextual unit, relationship and facet inspector.'),
-      unit('atlas.api', 'Atlas API', 'service', 'atlas', 'Control-plane API boundary.'),
+      unit('atlas.api', 'Astermio API', 'service', 'atlas', 'Control-plane API boundary.'),
       unit('atlas.api.revision', 'Revision Service', 'component', 'atlas.api', 'Draft, diff and publish lifecycle boundary.'),
       unit('atlas.api.layout', 'Layout Service', 'component', 'atlas.api', 'Default and personal layout boundary.'),
       unit('atlas.api.state', 'State Service', 'component', 'atlas.api', 'Runtime and work state boundary.'),
-      unit('atlas.domain', 'Atlas Domain', 'component', 'atlas', 'Shared domain rules and validation.'),
+      unit('atlas.domain', 'Astermio Domain', 'component', 'atlas', 'Shared domain rules and validation.'),
       unit('atlas.domain.graph', 'Workspace / Unit Graph', 'component', 'atlas.domain', 'Workspace, Unit, containment and Relationship invariants.'),
       unit('atlas.domain.lifecycle', 'Draft / Revision / Diff', 'component', 'atlas.domain', 'Definition lifecycle rules.'),
       unit('atlas.domain.state-boundaries', 'State Boundaries', 'component', 'atlas.domain', 'Definition, Runtime State and Work State separation.'),
-      unit('atlas.mcp', 'Atlas MCP', 'component', 'atlas', 'AI-facing MCP / Tool surface.'),
-      unit('atlas.adapters', 'Atlas Adapters', 'component', 'atlas', 'External fact-source adapter boundary.'),
-      unit('atlas.schemas', 'Atlas Schemas', 'component', 'atlas', 'Versioned machine-readable contracts.'),
+      unit('atlas.mcp', 'Astermio MCP', 'component', 'atlas', 'AI-facing MCP / Tool surface.'),
+      unit('atlas.adapters', 'Astermio Adapters', 'component', 'atlas', 'External fact-source adapter boundary.'),
+      unit('atlas.schemas', 'Astermio Schemas', 'component', 'atlas', 'Versioned machine-readable contracts.'),
     ],
     relationships: [
       relationship('rel.atlas.web.api', 'atlas.web', 'atlas.api', 'calls'),
@@ -143,8 +143,8 @@ export function createSeedModel() {
     ],
     facets: [
       facet('facet.atlas.architecture', 'atlas', 'architecture', 'definition', {
-        role: 'System atlas and collaboration control plane',
-        independence: 'Observed systems are not required for Atlas to operate',
+        role: 'Human + AI collaborative project workspace',
+        independence: 'Observed systems are not required for Astermio to operate',
       }),
       facet('facet.atlas.web.architecture', 'atlas.web', 'architecture', 'definition', {
         repository_path: 'apps/web',
@@ -234,7 +234,7 @@ export function createInitialExperienceState() {
   return {
     schemaVersion: SCHEMA_VERSION,
     workspaceId: 'atlas',
-    workspace: { id: 'atlas', name: 'Atlas' },
+    workspace: { id: 'atlas', name: 'Astermio 星图' },
     revisionNumber: 1,
     published: {
       revisionId: 'revision.atlas.1',

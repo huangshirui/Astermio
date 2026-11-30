@@ -1,6 +1,6 @@
-# Contributing to AISR Atlas（参与贡献）
+# Contributing to Astermio 星图（参与贡献）
 
-感谢参与 AISR Atlas。这个项目从一开始就是 Human + AI（人类 + AI）共同维护的公开开源项目，因此领域一致性、可审计性、隐私与基础设施安全都属于贡献质量的一部分。
+感谢参与 Astermio 星图。这个项目从一开始就是 Human + AI（人类 + AI）共同维护的公开开源项目，因此领域一致性、可审计性、隐私与基础设施安全都属于贡献质量的一部分。
 
 ## Before you start（开始前）
 

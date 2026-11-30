@@ -6,7 +6,7 @@
 
 Online Experience V0.3 把 Workbench V0.2 从“浏览器本地试玩”推进为“可在线长期使用的最小闭环”。
 
-本阶段不重新设计 Domain Schema V0.1，也不继续扩大 Canvas 功能面。重点是建立 Web → Atlas API → D1 的真实持久化链路，同时保持已经验证的领域语义不变。
+本阶段不重新设计 Domain Schema V0.1，也不继续扩大 Canvas 功能面。重点是建立 Web → Astermio API → D1 的真实持久化链路，同时保持已经验证的领域语义不变。
 
 目标闭环：
 
@@ -14,22 +14,22 @@ Online Experience V0.3 把 Workbench V0.2 从“浏览器本地试玩”推进�
 Human Browser
     │
     ▼
-Atlas Web
+Astermio Web
     │ same-origin /api
     ▼
-Atlas API (Cloudflare Worker)
+Astermio API (Cloudflare Worker)
     │
     ▼
 Cloudflare D1
 ```
 
-Web 与 API 可以由同一个 Cloudflare Worker 部署：Worker 处理 `/api/*`，Static Assets（静态资源）承载 Vite 构建后的 Web。部署访问保护优先使用 Cloudflare Access，但 Access 不进入 Atlas Domain Model。
+Web 与 API 可以由同一个 Cloudflare Worker 部署：Worker 处理 `/api/*`，Static Assets（静态资源）承载 Vite 构建后的 Web。部署访问保护优先使用 Cloudflare Access，但 Access 不进入 Astermio Domain Model。
 
 ## 2. V0.3 验收目标
 
 V0.3 至少应完成：
 
-1. Atlas API 可以读取当前 Workspace 的在线体验状态；
+1. Astermio API 可以读取当前 Workspace 的在线体验状态；
 2. D1 在首次访问时可以安全初始化 Synthetic Seed（合成种子数据）；
 3. Web 可以从 API 加载 Published / Draft / Layout / Runtime State / Work State；
 4. Web 的现有编辑、布局和 Publish 行为可以持久化到 D1；
@@ -43,7 +43,7 @@ V0.3 至少应完成：
 ## 3. V0.3 明确不做
 
 - 多用户账号体系；
-- Atlas 自建认证；
+- Astermio 自建认证；
 - Workspace 权限矩阵；
 - 多个并行 Draft；
 - 产品内审批流；
@@ -61,7 +61,7 @@ V0.3 先以受校验的 Workspace Experience Snapshot（工作区体验快照）
 
 当 Web 运行在 Remote API Adapter 模式时：
 
-- D1 中的 Atlas API 状态是当前在线体验的事实源；
+- D1 中的 Astermio API 状态是当前在线体验的事实源；
 - Browser Local Storage 不作为在线状态的第二事实源；
 - API 不可用时，Web 应明确显示失败，而不是静默切回本地并形成分叉状态。
 
@@ -110,7 +110,7 @@ POST   /api/v1/workspaces/:workspaceId/reset
 推荐一个 Worker 承载：
 
 ```text
-Atlas Worker
+Astermio Worker
 ├── /api/*  → Worker code
 └── /*      → Static Assets (apps/web/dist)
 
@@ -118,7 +118,7 @@ Binding
 └── DB      → Cloudflare D1
 ```
 
-Cloudflare Access 作为部署入口的访问保护层。Atlas V0.3 不把 Access identity、policy 或 session 复制到 Domain Model 中。
+Cloudflare Access 作为部署入口的访问保护层。Astermio V0.3 不把 Access identity、policy 或 session 复制到 Domain Model 中。
 
 仓库只提供可公开的 `wrangler.example.toml`。真实 `database_id` 等部署值必须通过私有部署配置或 CI Secret 注入，不得进入 Git 历史。
 
