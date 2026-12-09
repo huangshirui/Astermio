@@ -38,7 +38,7 @@ POST   /api/v1/workspaces/atlas/reset
 
 ## 兼容性说明
 
-Workspace ID、API 路径和 Worker / D1 资源名继续使用既有 `atlas` 标识，不因品牌改名而迁移。
+Workspace ID 与 API 路径继续使用 `atlas` 兼容标识。新部署的 Worker 和 D1 均命名为 `astermio`，健康检查服务标识为 `astermio-api`。默认关闭 workers.dev 和预览 URL；启用自定义域名前须完成 Access 保护。
 
 ## D1
 

@@ -171,7 +171,7 @@ async function handleApi(request, env, url) {
   }
 
   if (url.pathname === '/api/v1/health' && request.method === 'GET') {
-    return json({ ok: true, service: 'atlas-api', schema_version: '0.1' });
+    return json({ ok: true, service: 'astermio-api', schema_version: '0.1' });
   }
 
   const route = stateRoute(url.pathname);

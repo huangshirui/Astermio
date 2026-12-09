@@ -97,7 +97,7 @@ docs/
 
 ## 名称与兼容性
 
-产品名称为 **Astermio 星图（Astermio）**。本次品牌升级不迁移既有持久化标识：Workspace ID `atlas`、`atlas.*` 领域 ID、`/api/v1/workspaces/atlas/*` 路由、Worker / D1 资源名、健康检查服务标识 `atlas-api`、DOM 样式钩子 `data-atlas-persistence`，以及 `aisr-atlas.*` 本地存储键均暂时保留，以避免破坏已有数据、部署和集成。它们是兼容性标识，不再代表产品名称。
+产品名称为 **Astermio 星图（Astermio）**。本次品牌升级不迁移既有持久化标识：Workspace ID `atlas`、`atlas.*` 领域 ID、`/api/v1/workspaces/atlas/*` 路由、DOM 样式钩子 `data-atlas-persistence`，以及 `aisr-atlas.*` 本地存储键均暂时保留，以避免破坏已有数据、部署和集成。它们是兼容性标识，不再代表产品名称。新部署统一使用 Worker `astermio`、D1 `astermio` 和健康检查服务标识 `astermio-api`；默认关闭 workers.dev 与预览 URL，部署入口应受 Access 保护。
 
 在线构建优先使用 `VITE_ASTERMIO_PERSISTENCE` 与 `VITE_ASTERMIO_API_BASE_URL`；运行时代码继续兼容旧的 `VITE_ATLAS_PERSISTENCE` 与 `VITE_ATLAS_API_BASE_URL`。
 
