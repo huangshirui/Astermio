@@ -1,6 +1,6 @@
-# AISR Atlas Agent Instructions
+# Astermio 星图 Agent Instructions
 
-AISR Atlas 是面向人类（Human）与 AI 共同使用的系统地图 / 协作控制面（System Atlas / Collaboration Control Plane）。本仓库定义 Atlas 产品、规范系统图谱（Canonical System Graph）、领域规则、Web/API/MCP 边界以及 V0.1 实现。
+Astermio（星图）是面向人类与 AI 的持续协作与项目资产管理工作空间。本仓库定义 Astermio 产品、规范系统图谱（Canonical System Graph）、领域规则、Web/API/MCP 边界以及当前 V0.1 实现。
 
 本文件适用于所有 Human / AI Contributor（人类 / AI 贡献者）。
 
@@ -65,7 +65,7 @@ Planned Behavior（规划行为）不是 Implemented Behavior（已实现行为�
 
 除非先明确更新 V0.1 Baseline（基线），否则不得破坏以下规则：
 
-1. Atlas 从 V0.1 开始支持多个 Workspace（工作区）。
+1. Astermio 从 V0.1 开始支持多个 Workspace（工作区）。
 2. V0.1 不支持 Cross-Workspace Relationship（跨工作区关系）。
 3. 每个 Workspace 恰好有一个 Root Unit（根单元）。
 4. Unit（单元）是 System、Project、Service、Component、Agent、Workflow、Datastore 等对象的统一语义实体。
@@ -129,14 +129,14 @@ packages/adapters --> apps/api / domain ports
 ## Repository discipline（仓库纪律）
 
 - `apps/web`：Human-facing Canvas / View（面向人的画布 / 视图）。
-- `apps/api`：Atlas Control Plane Backend（控制面后端）。
+- `apps/api`：Astermio Control Plane Backend（控制面后端）。
 - `packages/domain`：领域模型、Schema、Validation 与核心规则。
 - `packages/mcp`：面向 AI Client 的 MCP / Tool 表面。
-- `packages/adapters`：外部事实源 Adapter；不得把外部系统变成 Atlas 启动所需的硬依赖。
+- `packages/adapters`：外部事实源 Adapter；不得把外部系统变成 Astermio 启动所需的硬依赖。
 - `schemas/`：版本化 Machine-readable Schema（机器可读模式）。
 - `docs/`：稳定需求与架构决策；不要把临时工作日志塞进架构文档。
 
-Atlas 是独立的 Out-of-band Control / Observability Plane（带外控制 / 可观测面）。LifeSpace、ALOHA、HomeMew、Relay、n8n 等既不能成为 Atlas 启动的必需底座，Atlas 也不能成为这些系统核心 Runtime Request Path（运行请求链路）的必需依赖。
+Astermio 是独立的 Out-of-band Control / Observability Plane（带外控制 / 可观测面）。LifeSpace、ALOHA、HomeMew、Relay、n8n 等既不能成为 Astermio 启动的必需底座，Astermio 也不能成为这些系统核心 Runtime Request Path（运行请求链路）的必需依赖。
 
 ## Contract and change workflow（契约与变更流程）
 

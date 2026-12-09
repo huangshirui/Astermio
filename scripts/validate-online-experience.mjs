@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import worker from '../apps/api/src/index.js';
 import {
   ONLINE_WORKSPACE_ID,
   createOnlineSeedState,
@@ -43,5 +44,9 @@ assert.throws(
   /Unsupported Workspace/,
   'V0.3 online seed must not pretend unsupported Workspace persistence exists',
 );
+
+const health = await worker.fetch(new Request('https://example.com/api/v1/health'), { DB: {} });
+assert.equal(health.status, 200);
+assert.equal((await health.json()).service, 'astermio-api');
 
 console.log('Online Experience V0.3 validation passed.');

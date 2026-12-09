@@ -1,5 +1,5 @@
 {
-  "name": "aisr-atlas",
+  "name": "astermio",
   "version": "0.1.0",
   "private": true,
   "workspaces": [
@@ -7,8 +7,8 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm --workspace @aisr-atlas/web run dev",
-    "build": "npm --workspace @aisr-atlas/web run build",
+    "dev": "npm --workspace @astermio/web run dev",
+    "build": "npm --workspace @astermio/web run build",
     "test:domain": "node scripts/validate-domain.mjs",
     "test:online": "node --check apps/api/src/index.js && node --check apps/api/src/state.js && node scripts/validate-online-experience.mjs",
     "check": "npm run test:domain && npm run test:online && npm run build"

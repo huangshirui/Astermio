@@ -1,6 +1,6 @@
 # schemas/v0.1
 
-AISR Atlas V0.1 的 Machine-readable Schema（机器可读模式）目录。
+Astermio 星图 V0.1 的 Machine-readable Schema（机器可读模式）目录。
 
 ## Standard（标准）
 
@@ -55,7 +55,7 @@ Publish（发布）时将当前 Draft Working Layout 固化到新 Revision。V0.
 
 ## Examples（样例）
 
-`examples/` 使用 Atlas 自身公开仓库结构作为最小 self-describing example（自描述样例）。示例时间、Actor ID 和工作条目均为 Synthetic Data（合成数据），不包含私人或线上基础设施信息。
+`examples/` 使用 Astermio 自身公开仓库结构作为最小 self-describing example（自描述样例）。示例时间、Actor ID 和工作条目均为 Synthetic Data（合成数据），不包含私人或线上基础设施信息。
 
 ## Validation（校验）
 
