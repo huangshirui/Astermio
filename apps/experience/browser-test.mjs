@@ -24,10 +24,11 @@ try{
  const wait=(expression,label)=>until(()=>ev(expression),label);
  const click=selector=>ev('document.querySelector('+JSON.stringify(selector)+').click()');
  const textClick=(selector,text)=>ev('[...document.querySelectorAll('+JSON.stringify(selector)+')].find(e=>e.textContent.trim()==='+JSON.stringify(text)+').click()');
- await cmd('Runtime.enable');await cmd('Page.enable');await cmd('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'});
+ await cmd('Runtime.enable');await cmd('Page.enable');await cmd('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/?workspace=example'});
  await wait('!!document.querySelector("[data-unit=product]")','load initial canvas');
  assert.equal(await ev('document.querySelector("#inspector").hidden'),true);
  assert.equal(await ev('!!document.querySelector("[data-unit=activity]")'),false);
+ assert.equal(await ev('document.querySelectorAll(".edgeLine").length'),0);
  await click('[data-unit=product] .nodeAction');
  await wait('!!document.querySelector("[data-unit=activity]")','expand product');
  await until(()=>store.has('layouts/all.json'),'layout persisted');
@@ -40,7 +41,7 @@ try{
  await wait('!document.querySelector("#inspector").hidden','open inspector');
  assert.equal(await ev('document.querySelector("#inspector input").value'),'Activity');
  await ev('(()=>{const e=document.querySelector("#inspector input");e.value="Activity revised";e.dispatchEvent(new Event("input",{bubbles:true}))})()');
- await textClick('#inspector button','应用修改');
+ await textClick('#inspector button','Apply');
  await click('#save');await until(()=>store.has('model.json'),'save semantic edit');
  assert.equal(JSON.parse(store.get('model.json').body).units.find(u=>u.id==='activity').name,'Activity revised');
  const modelVersion=store.get('model.json').etag;
@@ -48,12 +49,15 @@ try{
  await wait('document.querySelector("#crumbs").textContent.includes("Activity revised")','drill down');
  await ev('(()=>{const e=document.querySelector("#viewSelect");e.value="fields";e.dispatchEvent(new Event("change",{bubbles:true}))})()');
  await wait('!!document.querySelector("[data-unit=title]") && !document.querySelector("[data-unit=note]")','switch scoped view');
- await textClick('#renderer button','表格');await wait('!!document.querySelector("#work table")','table renderer');
- await textClick('#renderer button','树形');await wait('!!document.querySelector("#work details")','tree renderer');
- await textClick('#renderer button','画布');await wait('!!document.querySelector("#work .canvas")','canvas renderer');
+ await textClick('#renderer button','Table');await wait('!!document.querySelector("#work table")','table renderer');
+ await textClick('#renderer button','Tree');await wait('!!document.querySelector("#work details")','tree renderer');
+ await textClick('#renderer button','Canvas');await wait('!!document.querySelector("#work .canvas")','canvas renderer');
  assert.equal(store.get('model.json').etag,modelVersion,'view changes never write model');
  await click('#newRelation');await wait('!document.querySelector("#inspector").hidden','relation form');
  assert.equal(await ev('document.querySelector("#inspector select").options.length'),10);
  assert.equal(await ev('document.querySelector("#inspector textarea")!==null'),true);
+ await ev('document.querySelector("#workspace").value="verinasci";document.querySelector("#workspace").dispatchEvent(new Event("change",{bubbles:true}))');
+ await wait('location.search.includes("verinasci") && document.querySelector("#count").textContent.startsWith("0 Units")','isolated workspace');
+ assert.equal(await ev('!!document.querySelector("[data-unit=activity]")'),false);
  assert.deepEqual(errors,[]);console.log('V0.2 Chromium browser checks passed: expand, drag, edit, save, scope, view, renderers and relation form.');
 }finally{ws?.close();chrome.kill('SIGTERM');await Promise.race([new Promise(r=>chrome.once('exit',r)),pause(3000)]);server.closeAllConnections();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200})}
