@@ -27,6 +27,7 @@ try{
  await cmd('Runtime.enable');await cmd('Page.enable');await cmd('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/?workspace=example'});
  await wait('!!document.querySelector("[data-unit=product]")','load initial canvas');
  assert.equal(await ev('document.querySelector("#inspector").hidden'),true);
+ const missingTips='[...document.querySelectorAll("button")].filter(b=>!b.title.trim()||!b.getAttribute("aria-label")?.trim()).map(b=>b.textContent)';assert.deepEqual(await ev(missingTips),[]);assert.equal(await ev('document.querySelector("[data-unit=product] .drill").title'),'Drill down into Example Platform');assert.equal(await ev('document.querySelector("#zoomIn").title'),'Zoom in');
  assert.equal(await ev('!!document.querySelector("[data-unit=activity]")'),false);
  assert.equal(await ev('document.querySelectorAll(".edgeLine").length'),0);
  await click('[data-unit=product] .nodeAction');
@@ -40,6 +41,7 @@ try{
  await ev('document.querySelector("[data-unit=activity]").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');
  await wait('!document.querySelector("#inspector").hidden','open inspector');
  assert.equal(await ev('document.querySelector("#inspector input").value'),'Activity');
+ assert.deepEqual(await ev(missingTips),[]);assert.equal(await ev('document.querySelector("#inspector .close").title'),'Close inspector');
  await ev('(()=>{const e=document.querySelector("#inspector input");e.value="Activity revised";e.dispatchEvent(new Event("input",{bubbles:true}))})()');
  await textClick('#inspector button','Apply');
  await click('#save');await until(()=>store.has('model.json'),'save semantic edit');
