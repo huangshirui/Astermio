@@ -1,4 +1,4 @@
-import worker,{selfTest,scopedProject,parentMap,project,validate} from './worker.mjs';
+import worker,{selfTest,scopedProject,parentMap,project,validate,visibleRelations,routeEdge} from './worker.mjs';
 import assert from 'node:assert/strict';
 assert.equal(selfTest(),6);
 const store=new Map();let sequence=0;
@@ -17,7 +17,7 @@ assert.deepEqual((await api('/api/experience/layout?view=fields')).data.layout,{
 assert.deepEqual((await api('/api/experience/layout?view=all')).data.layout,{});
 assert.equal((await api('/api/experience/model')).data.version,read.data.version);
 const detail=await api('/api/experience/unit?id=created');assert.equal(detail.data.relations.length,2);
-const page=await worker.fetch(new Request(origin+'/'),{DATA});assert.equal(page.status,200);assert.match(await page.text(),/Astermio 星图 V0.2/);
+const page=await worker.fetch(new Request(origin+'/'),{DATA});assert.equal(page.status,200);assert.match(await page.text(),/Astermio 星图 V0.3/);
 const fields=model.views.find(v=>v.id==='fields');
 assert.deepEqual(scopedProject(model,fields,'activity').units.map(x=>x.id),['activity','title','created']);
 assert.equal(parentMap(project(model,model.views[0]),model.views[0],'').get('activity'),'product');
@@ -28,4 +28,21 @@ const sl=await api('/api/experience/layout?view=fields&scope=activity',{layout:{
 assert.deepEqual((await api('/api/experience/layout?view=fields&scope=activity')).data.layout.title,{x:20,y:30,w:210,h:90,parent:'',collapsed:false});
 assert.deepEqual((await api('/api/experience/layout?view=fields')).data.layout,{activity:{x:30,y:40}});
 assert.equal((await api('/api/experience/model')).data.version,read.data.version);
+const real=await api('/api/experience/model?workspace=verinasci');assert.equal(real.data.model.units.length,0);assert.equal(real.data.version,null);
+const rm={units:[{id:'real.one',name:'One',type:'Product',properties:{}}],relations:[],schemas:[],views:[{id:'overview',name:'Overview',types:[],relations:[],relatedOnly:false}]};
+assert.equal((await api('/api/experience/model?workspace=verinasci',{model:rm,version:null})).status,200);
+assert.equal((await api('/api/experience/unit?workspace=example&id=real.one')).status,404);
+assert.equal((await api('/api/experience/unit?workspace=verinasci&id=activity')).status,404);
+assert.equal((await api('/api/experience/model?workspace=other')).status,404);
+assert.equal((await api('/api/experience/layout?workspace=verinasci&view=fields',{layout:{'real.one':{x:5,y:5}},version:null})).status,200);
+assert.deepEqual((await api('/api/experience/layout?workspace=example&view=fields')).data.layout,{activity:{x:30,y:40}});
+assert.equal((await api('/api/experience/model?workspace=example')).data.version,read.data.version);
+const p=project(model,model.views[0]),parents=parentMap(p,model.views[0],'');
+const visible=new Set(['product','title','target','created','search','provider']);
+assert.equal(visibleRelations(p,visible,parents,model.views[0],'direct',null).length,0);
+visible.add('activity');visible.add('goal');assert.ok(visibleRelations(p,visible,parents,model.views[0],'direct',null).length>0);
+assert.ok(visibleRelations(p,visible,parents,model.views[0],'selected',{kind:'units',id:'activity'}).every(r=>r.from==='activity'||r.to==='activity'));
+assert.equal(visibleRelations(p,visible,parents,model.views[0],'none',null).length,0);
+const pts=routeEdge({x:0,y:0,w:100,h:70},{x:400,y:0,w:100,h:70},[{x:180,y:-20,w:80,h:110}]);
+assert.ok(pts.every((x,i)=>i===0||x.x===pts[i-1].x||x.y===pts[i-1].y));
 console.log('V0.1 domain and HTTP/storage contract tests passed (mock R2).');

@@ -1,24 +1,11 @@
-# Model Workbench V0.2 (experimental)
+# Model Workbench V0.3 (experimental)
 
-This is the second user-experience iteration of the new Unit / Relation / optional Schema / View / Renderer / Layout abstraction, not a replacement of the older Domain V0.1 machine contract. The older React Flow workbench remains in the repository. There is one live environment.
+The workbench adds an explicit Workspace boundary. The header selects Verinasci or Example. They have independent Units, Relations, Schemas, Views, Layouts and browser preferences. One deployment environment and one R2 bucket remain. Example retains legacy object paths for compatibility; Verinasci uses workspaces/verinasci/. Requests without a workspace select Example. Unknown workspace IDs are rejected. No cross-workspace relation is allowed (endpoint validation operates on the selected model). These are two configured workspaces, not user/tenant ACLs; general workspace creation/management is deferred.
 
-## Interaction
+Canvas edges connect actual visible endpoints only; collapsed descendants do not generate synthetic parent edges. Containment expressed by nested groups need not also be drawn as an edge. Orthogonal routing prefers paths that avoid unrelated node rectangles; it is a heuristic, not guaranteed crossing-free. Dense projections suppress labels except when selected. Visible edges, Selected only and Hide edges are presentation preferences, not changes to Relations. Relation selection and the Inspector remain available. Existing Scope/View/Renderer separation, expand/collapse, drill-down, resize and layout-only dragging remain.
 
-- Canvas-first workspace, floating on-demand Inspector, pan/zoom/fit, MiniMap, node resize/drag, edge selection, drag/click connection creation.
-- Independent scope breadcrumbs, business View and Canvas / Table / Tree renderer. View selects relationship types for visual grouping (`hierarchy`) and node/table attributes (`displayFields`). Shared targets with multiple visual parents stay independent; cycles are not nested.
-- Expand/collapse in place, drill into a unit's relationship-defined scope, and return using breadcrumbs. The scoped projection includes descendants and matching direct neighbors. Per-scope camera state is retained during the session.
-- Typed attribute forms based on optional Schema, free attributes, Relation and View forms, Schema field editor and advanced JSON editor.
-- Semantic mutations require applying changes and saving the working draft. Layout writes are independent and conditional; view/scope-specific layout keys preserve existing unscoped layout objects. No published revision or automatic external changes.
+The main UI uses English controls, while model data and saved View names retain their own language. Header workspace selector, canvas-first layout and floating Inspector follow previous Atlas feedback. Published/Draft version lifecycle, Diff, dynamic work/runtime overlays, full automatic layout and general workspace creation are not part of this release.
 
-## Storage and scope
+Storage remains independent R2 model and layout objects without synchronization. The legacy mixed model is split in a one-time migration, preserving existing IDs and user-created Example data. No business product data is modified, and the private real model never enters the public source repository.
 
-The same private R2 binding (`DATA`) remains the sole owner of the working draft and separately stored layouts. No duplication or cross-store synchronization; browser holds active view, scope and renderer preferences. The private GitHub model repository, formal MCP, published revisions and real external discovery are not yet connected. Only synthetic initial fixtures may appear in this public repository.
-
-The deployed experience remains a dependency-free module Worker with a DOM/SVG canvas because the automated build-to-deployment path is not configured. It follows the older React Flow workbench interaction pattern but does not reuse its React Flow runtime in this iteration.
-
-## Checks
-
-- `node apps/experience/test.mjs`: domain and HTTP/storage contract with in-memory conditional R2 mock.
-- `node apps/experience/browser-test.mjs`: Chromium interaction regression using a local HTTP server with the same mock. Required in CI; no real user data or live R2 writes.
-
-Deployment: module Worker entry `worker.mjs`, R2 binding `DATA`, existing access-protected hostname. Keep provider identifiers and credentials outside public source. No second live deployment environment.
+Run node apps/experience/test.mjs and node apps/experience/browser-test.mjs. Both use mock R2; Chromium exercises real DOM interactions and workspace switching.
