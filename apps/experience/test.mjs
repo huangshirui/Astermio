@@ -1,4 +1,4 @@
-import worker,{selfTest} from './worker.mjs';
+import worker,{selfTest,scopedProject,parentMap,project,validate} from './worker.mjs';
 import assert from 'node:assert/strict';
 assert.equal(selfTest(),6);
 const store=new Map();let sequence=0;
@@ -17,5 +17,15 @@ assert.deepEqual((await api('/api/experience/layout?view=fields')).data.layout,{
 assert.deepEqual((await api('/api/experience/layout?view=all')).data.layout,{});
 assert.equal((await api('/api/experience/model')).data.version,read.data.version);
 const detail=await api('/api/experience/unit?id=created');assert.equal(detail.data.relations.length,2);
-const page=await worker.fetch(new Request(origin+'/'),{DATA});assert.equal(page.status,200);assert.match(await page.text(),/Astermio 星图 · V0.1/);
+const page=await worker.fetch(new Request(origin+'/'),{DATA});assert.equal(page.status,200);assert.match(await page.text(),/Astermio 星图 V0.2/);
+const fields=model.views.find(v=>v.id==='fields');
+assert.deepEqual(scopedProject(model,fields,'activity').units.map(x=>x.id),['activity','title','created']);
+assert.equal(parentMap(project(model,model.views[0]),model.views[0],'').get('activity'),'product');
+const multi=structuredClone(model);multi.relations.push({id:'alternate',from:'goal',to:'activity',type:'contains',properties:{}});
+assert.equal(parentMap(project(multi,multi.views[0]),multi.views[0],'').has('activity'),false);
+const invalidView=structuredClone(model);invalidView.views[0].hierarchy='contains';assert.ok(validate(invalidView));
+const sl=await api('/api/experience/layout?view=fields&scope=activity',{layout:{title:{x:20,y:30,w:210,h:90,parent:'',collapsed:false}},version:null});assert.equal(sl.status,200);
+assert.deepEqual((await api('/api/experience/layout?view=fields&scope=activity')).data.layout.title,{x:20,y:30,w:210,h:90,parent:'',collapsed:false});
+assert.deepEqual((await api('/api/experience/layout?view=fields')).data.layout,{activity:{x:30,y:40}});
+assert.equal((await api('/api/experience/model')).data.version,read.data.version);
 console.log('V0.1 domain and HTTP/storage contract tests passed (mock R2).');
