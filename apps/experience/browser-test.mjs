@@ -55,8 +55,16 @@ try{
  await textClick('#renderer button','Tree');await wait('!!document.querySelector("#work details")','tree renderer');
  await textClick('#renderer button','Canvas');await wait('!!document.querySelector("#work .canvas")','canvas renderer');
  assert.equal(store.get('model.json').etag,modelVersion,'view changes never write model');
+ await click('#newUnit');await wait('!document.querySelector("#inspector").hidden','new unit form');
+ await ev('(()=>{const e=document.querySelector("#inspector input");e.value="Application layer";e.dispatchEvent(new Event("input",{bubbles:true}))})()');
+ await textClick('#inspector button','Create & save');
+ await until(()=>JSON.parse(store.get('model.json').body).units.some(u=>u.name==='Application layer'),'create and save hidden type');
+ await wait('[...document.querySelectorAll(".nodeName")].some(n=>n.textContent==="Application layer")','new unit shown in view');
+ await ev('(()=>{const e=document.querySelector("#inspector input[type=color]");e.value="#059669";e.dispatchEvent(new Event("change",{bubbles:true}))})()');
+ await until(()=>[...store.entries()].some(([k,v])=>k.startsWith('layouts/')&&Object.values(JSON.parse(v.body)).some(l=>l.color==='#059669')),'color persisted');
+ await click('#unitList');await wait('!!document.querySelector("#inspector input[placeholder=\\"Search units\\"]")','workspace unit browser');
  await click('#newRelation');await wait('!document.querySelector("#inspector").hidden','relation form');
- assert.equal(await ev('document.querySelector("#inspector select").options.length'),10);
+ assert.equal(await ev('document.querySelector("#inspector select").options.length'),11);
  assert.equal(await ev('document.querySelector("#inspector textarea")!==null'),true);
  await ev('document.querySelector("#workspace").value="verinasci";document.querySelector("#workspace").dispatchEvent(new Event("change",{bubbles:true}))');
  await wait('location.search.includes("verinasci") && document.querySelector("#count").textContent.startsWith("0 Units")','isolated workspace');
