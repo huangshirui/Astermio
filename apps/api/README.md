@@ -36,9 +36,9 @@ POST   /api/v1/workspaces/atlas/reset
 
 `version` 是存储并发版本，不是 Published Revision Number（已发布修订号）。更新时必须带回客户端读取到的版本；版本冲突返回 `409 Conflict`，禁止静默覆盖。
 
-## 兼容性说明
+## 部署安全
 
-Workspace ID 与 API 路径继续使用 `atlas` 兼容标识。新部署的 Worker 和 D1 均命名为 `astermio`，健康检查服务标识为 `astermio-api`。默认关闭 workers.dev 和预览 URL；启用自定义域名前须完成 Access 保护。
+部署名称及访问策略由部署者独立配置。不得将实际环境信息写入公开仓库。
 
 ## D1
 

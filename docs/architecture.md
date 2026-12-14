@@ -2,20 +2,7 @@
 
 ## 1. 独立项目
 
-Astermio 星图 是独立项目，不以 LifeSpace 作为基础底座（Foundation）。
-
-原因：Astermio 是观察和协调整个系统族的元系统 / 控制面（Meta-system / Control Plane），而 LifeSpace 本身也是 Astermio 的被观察对象之一。
-
-关键原则：
-
-> **The system being observed must not be required for the observability / control plane to operate.**  
-> 被观察系统不能成为观察 / 控制面运行的必需依赖。
-
-因此：
-
-- LifeSpace 故障时，Astermio 仍应能够打开并展示其状态；
-- ALOHA、HomeMew、Relay、n8n 等也不应成为 Astermio 的启动前置条件；
-- 反过来，业务系统也不应把 Astermio 放进核心运行请求链路。
+Astermio 是独立的观察与协作工作空间。被观察系统不能成为其运行的必需依赖，反之亦然。
 
 ## 2. V0.1 逻辑结构
 
@@ -78,38 +65,9 @@ V0.1 只留边界，不要求自动接入完成。
 
 对外稳定的机器可读 Schema。Schema 版本与应用代码版本解耦管理。
 
-## 4. Online Experience V0.3 部署方向
+## 4. 部署边界
 
-当前实现方向：
-
-- Web：React + React Flow；
-- API：Cloudflare Worker；
-- 持久化：Cloudflare D1；
-- Static Assets（静态资源）：与 API 由同一个 Worker 部署；
-- 访问保护：优先 Cloudflare Access；
-- AI 接入：MCP / Tool 在后续阶段正式落地。
-
-推荐拓扑：
-
-```text
-Browser
-  │
-  ▼
-Cloudflare Access
-  │
-  ▼
-Astermio Worker
-  ├── /api/*  ──> Worker code ──> D1
-  └── /*      ──> Static Assets
-```
-
-使用同一个 Worker 承载 API 与 Web 是 V0.3 的部署简化，不是领域耦合：Web 与 API 在代码结构上仍保持 `apps/web` / `apps/api` 分离。未来如果出现独立扩缩容、跨客户端 API 或其他部署需要，可以在不改变 Domain Model 的前提下重新拆分部署单元。
-
-Cloudflare Access 是部署入口的访问保护层，不属于 Canonical System Model 的用户 / 权限语义。V0.3 不复制 Access Policy、Session 或 Cloudflare 资源标识到领域模型。
-
-公开仓库不得保存真实 `database_id`、Account / Resource ID、Token、Access 配置或其他私有基础设施信息。仓库只保留安全的部署模板。
-
-这些实现选择不得反向污染领域模型。例如 Unit 不应包含 React Flow 的 Shape 配置，D1 的表结构也不应定义领域语义本身。
+Web、API 和持久化适配器保持模块独立。公开部署模板仅包含示例值；实际环境、资源标识、认证策略及运行配置由部署者在私有环境管理。实现选择不得反向污染领域模型。
 
 ## 5. 事实所有权
 

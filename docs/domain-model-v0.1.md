@@ -28,10 +28,10 @@ Unit 是 Astermio 中最小的统一系统对象。大框和小框不是两套�
 V0.1 的 Unit 至少需要：
 
 ```yaml
-id: aloha.gateway
-name: ALOHA Gateway
+id: example-app.gateway
+name: Example Gateway
 type: service
-parent: aloha
+parent: example-app
 ```
 
 要求：
@@ -111,9 +111,9 @@ Relationship 也应有稳定 ID，方便未来增加说明、来源、状态、�
 示例：
 
 ```yaml
-id: rel.aloha-gateway.lifespace-identity
-from: aloha.gateway
-to: lifespace.identity
+id: rel.example-app-gateway.example-platform-identity
+from: example-app.gateway
+to: example-platform.identity
 type: depends_on
 ```
 
@@ -171,7 +171,7 @@ Layout 与 Canonical Model 完全分离。
 典型字段：
 
 ```yaml
-unit_id: aloha.gateway
+unit_id: example-app.gateway
 position:
   x: 680
   y: 320

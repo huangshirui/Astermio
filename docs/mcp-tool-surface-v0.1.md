@@ -42,8 +42,8 @@ compare_revisions
 查询应支持按稳定 Unit ID 定位，例如：
 
 ```text
-aloha.gateway
-lifespace.identity
+example-app.gateway
+example-platform.identity
 ```
 
 ## 4. V0.1 建议的修改能力（Mutation）

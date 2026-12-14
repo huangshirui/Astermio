@@ -8,7 +8,7 @@ Astermio（星图）是面向人类与 AI 的持续协作与项目资产管理�
 
 这是一个 **公开开源仓库（Public Open-source Repository）**。将每个被追踪的文件、Commit（提交）、Branch（分支）、Pull Request（拉取请求）、Issue（议题）、Review Comment（评审评论）、CI Log / Artifact（持续集成日志 / 产物）、Screenshot（截图）、Fixture（测试夹具）、生成示例和文档片段，都视为可能被公开、永久索引并长期保留。
 
-本仓库只用于**公开源代码与公开文档**，不是保存私人上下文、真实用户数据或线上基础设施配置的地方。
+本仓库只用于**明确适合公开且有必要公开的源代码、技术契约、示例及文档**。默认不公开内部项目关系、实际部署信息、内部决策与迭代计划、未发布的验收记录、私人 AI 工作上下文；这些内容必须留在授权的私有项目空间或部署环境。README 仅介绍产品、公开能力、使用方式及贡献入口。禁止将内部文档简单转移到公开仓库的其他目录。提交前同时审查代码、配置、示例、提交消息和 PR 描述，不仅检查凭据，还应检查公开必要性。
 
 ### Never publish private or sensitive data（禁止发布私人或敏感数据）
 
@@ -37,7 +37,7 @@ Runtime Secret（运行时密钥）和线上配置必须通过 GitHub / Cloudfla
 
 修改领域行为前至少按以下顺序阅读：
 
-1. `README.md`：项目定位、MVP 范围和当前阶段；
+1. `README.md`：公开项目定位；
 2. `docs/requirements-v0.1.md`：V0.1 需求基线；
 3. `docs/domain-model-v0.1.md`：领域模型（Domain Model）；
 4. `docs/versioning-and-layout-v0.1.md`：版本与布局规则；
@@ -50,7 +50,7 @@ Runtime Secret（运行时密钥）和线上配置必须通过 GitHub / Cloudfla
 
 ## Sources of truth（事实源）
 
-- 产品定位与 V0.1 验收：`README.md`、`docs/requirements-v0.1.md`
+- 公开产品定位与领域契约：`README.md`、`docs/requirements-v0.1.md`
 - 领域语义与不变量：`docs/domain-model-v0.1.md`
 - Draft / Revision / Layout：`docs/versioning-and-layout-v0.1.md`
 - MCP / Tool 对外能力：`docs/mcp-tool-surface-v0.1.md`
@@ -136,7 +136,7 @@ packages/adapters --> apps/api / domain ports
 - `schemas/`：版本化 Machine-readable Schema（机器可读模式）。
 - `docs/`：稳定需求与架构决策；不要把临时工作日志塞进架构文档。
 
-Astermio 是独立的 Out-of-band Control / Observability Plane（带外控制 / 可观测面）。LifeSpace、ALOHA、HomeMew、Relay、n8n 等既不能成为 Astermio 启动的必需底座，Astermio 也不能成为这些系统核心 Runtime Request Path（运行请求链路）的必需依赖。
+Astermio 是独立的观察与协作工作空间，不应依赖被观察系统启动，也不应成为被观察系统核心运行链路的必需依赖。
 
 ## Contract and change workflow（契约与变更流程）
 
