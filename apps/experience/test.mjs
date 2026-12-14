@@ -1,0 +1,21 @@
+import worker,{selfTest} from './worker.mjs';
+import assert from 'node:assert/strict';
+assert.equal(selfTest(),6);
+const store=new Map();let sequence=0;
+const DATA={async get(key){const x=store.get(key);return x?{etag:x.etag,json:async()=>JSON.parse(x.body)}:null},async put(key,body,{onlyIf}){const x=store.get(key);if(onlyIf.etagMatches!==undefined&&x?.etag!==onlyIf.etagMatches)return null;if(onlyIf.etagDoesNotMatch==='*'&&x)return null;const next={etag:String(++sequence),body};store.set(key,next);return next}};
+const origin='https://example.com';
+async function api(path,payload,opts={}){const r=await worker.fetch(new Request(origin+path,payload===undefined?{}:{method:'PUT',headers:{Origin:opts.origin||origin,'Content-Type':'application/json'},body:JSON.stringify(payload)}),{DATA});return {status:r.status,data:await r.json()}}
+const first=await api('/api/experience/model');assert.equal(first.status,200);assert.equal(first.data.version,null);assert.equal(store.size,0);
+const model=first.data.model;model.units.find(x=>x.id==='created').properties.dataType='Date';
+const saved=await api('/api/experience/model',{model,version:null});assert.equal(saved.status,200);
+const read=await api('/api/experience/model');assert.equal(read.data.model.units.find(x=>x.id==='created').properties.dataType,'Date');
+assert.equal((await api('/api/experience/model',{model,version:null})).status,409);
+assert.equal((await api('/api/experience/model',{model,version:read.data.version},{origin:'https://other.example'})).status,403);
+const bad=structuredClone(model);bad.relations[0].to='missing';assert.equal((await api('/api/experience/model',{model:bad,version:read.data.version})).status,422);
+const l=await api('/api/experience/layout?view=fields',{layout:{activity:{x:30,y:40}},version:null});assert.equal(l.status,200);
+assert.deepEqual((await api('/api/experience/layout?view=fields')).data.layout,{activity:{x:30,y:40}});
+assert.deepEqual((await api('/api/experience/layout?view=all')).data.layout,{});
+assert.equal((await api('/api/experience/model')).data.version,read.data.version);
+const detail=await api('/api/experience/unit?id=created');assert.equal(detail.data.relations.length,2);
+const page=await worker.fetch(new Request(origin+'/'),{DATA});assert.equal(page.status,200);assert.match(await page.text(),/Astermio 星图 · V0.1/);
+console.log('V0.1 domain and HTTP/storage contract tests passed (mock R2).');
