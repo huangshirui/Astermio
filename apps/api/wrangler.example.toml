@@ -1,4 +1,4 @@
-name = "astermio"
+name = "example-astermio-worker"
 main = "src/index.js"
 workers_dev = false
 preview_urls = false
@@ -12,6 +12,6 @@ run_worker_first = [ "/api/*" ]
 
 [[d1_databases]]
 binding = "DB"
-database_name = "astermio"
+database_name = "example-astermio-db"
 database_id = "<D1_DATABASE_ID>"
 migrations_dir = "migrations"
