@@ -17,7 +17,7 @@ assert.deepEqual((await api('/api/experience/layout?view=fields')).data.layout,{
 assert.deepEqual((await api('/api/experience/layout?view=all')).data.layout,{});
 assert.equal((await api('/api/experience/model')).data.version,read.data.version);
 const detail=await api('/api/experience/unit?id=created');assert.equal(detail.data.relations.length,2);
-const page=await worker.fetch(new Request(origin+'/'),{DATA});assert.equal(page.status,200);assert.match(await page.text(),/Astermio 星图 V0.3/);
+const page=await worker.fetch(new Request(origin+'/'),{DATA});assert.equal(page.status,200);assert.match(await page.text(),/Astermio 星图 V0.4/);
 const fields=model.views.find(v=>v.id==='fields');
 assert.deepEqual(scopedProject(model,fields,'activity').units.map(x=>x.id),['activity','title','created']);
 assert.equal(parentMap(project(model,model.views[0]),model.views[0],'').get('activity'),'product');
@@ -45,4 +45,10 @@ assert.ok(visibleRelations(p,visible,parents,model.views[0],'selected',{kind:'un
 assert.equal(visibleRelations(p,visible,parents,model.views[0],'none',null).length,0);
 const pts=routeEdge({x:0,y:0,w:100,h:70},{x:400,y:0,w:100,h:70},[{x:180,y:-20,w:80,h:110}]);
 assert.ok(pts.every((x,i)=>i===0||x.x===pts[i-1].x||x.y===pts[i-1].y));
+const filtered={...model.views[0],types:['Model'],relatedOnly:true,includeUnits:['product']};assert.ok(project(model,filtered).units.some(u=>u.id==='product'));
+assert.ok(!project(model,{...filtered,includeUnits:[]}).units.some(u=>u.id==='product'));
+const colored=await api('/api/experience/layout?view=fields&scope=activity',{layout:{title:{x:20,y:30,color:'#059669'}},version:sl.data.version});assert.equal(colored.status,200);
+assert.equal((await api('/api/experience/layout?view=fields&scope=activity')).data.layout.title.color,'#059669');
+assert.equal((await api('/api/experience/model')).data.version,read.data.version);
+assert.equal((await api('/api/experience/layout?view=fields&scope=activity',{layout:{title:{x:20,y:30,color:'invalid'}},version:colored.data.version})).status,422);
 console.log('V0.1 domain and HTTP/storage contract tests passed (mock R2).');
