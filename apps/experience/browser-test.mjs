@@ -30,6 +30,11 @@ try{
  const missingTips='[...document.querySelectorAll("button")].filter(b=>!b.title.trim()||!b.getAttribute("aria-label")?.trim()).map(b=>b.textContent)';assert.deepEqual(await ev(missingTips),[]);assert.equal(await ev('document.querySelector("[data-unit=product] .drill").title'),'Drill down into Example Platform');assert.equal(await ev('document.querySelector("#zoomIn").title'),'Zoom in');
  assert.equal(await ev('!!document.querySelector("[data-unit=activity]")'),false);
  assert.equal(await ev('document.querySelectorAll(".edgeLine").length'),0);
+ assert.equal(await ev('document.querySelector("#mode").textContent'),"Read-only");
+ await click('[data-unit=product] .nodeAction');
+ await wait('!!document.querySelector("[data-unit=activity]")','read-only temporary expand');
+ assert.equal(store.has("layouts/all.json"),false);
+ await click("#mode");
  await click('[data-unit=product] .nodeAction');
  await wait('!!document.querySelector("[data-unit=activity]")','expand product');
  await until(()=>store.has('layouts/all.json'),'layout persisted');
@@ -40,6 +45,8 @@ try{
  await until(()=>!!JSON.parse(store.get('layouts/all.json').body).activity,'drag persists node position');assert.equal(store.has('model.json'),false);
  await ev('document.querySelector("[data-unit=activity]").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');
  await wait('!document.querySelector("#inspector").hidden','open inspector');
+ assert.match(await ev('document.querySelector("#inspector").textContent'),/Activity/);
+ await textClick("#inspector button","Edit");
  assert.equal(await ev('document.querySelector("#inspector input").value'),'Activity');
  assert.deepEqual(await ev(missingTips),[]);assert.equal(await ev('document.querySelector("#inspector .close").title'),'Close inspector');
  await ev('(()=>{const e=document.querySelector("#inspector input");e.value="Activity revised";e.dispatchEvent(new Event("input",{bubbles:true}))})()');
@@ -60,6 +67,7 @@ try{
  await textClick('#inspector button','Create & save');
  await until(()=>JSON.parse(store.get('model.json').body).units.some(u=>u.name==='Application layer'),'create and save hidden type');
  await wait('[...document.querySelectorAll(".nodeName")].some(n=>n.textContent==="Application layer")','new unit shown in view');
+ await textClick("#inspector button","Edit");
  await ev('(()=>{const e=document.querySelector("#inspector input[type=color]");e.value="#059669";e.dispatchEvent(new Event("change",{bubbles:true}))})()');
  await until(()=>[...store.entries()].some(([k,v])=>k.startsWith('layouts/')&&Object.values(JSON.parse(v.body)).some(l=>l.color==='#059669')),'color persisted');
  await click('#unitList');await wait('!!document.querySelector("#inspector input[placeholder=\\"Search units\\"]")','workspace unit browser');
