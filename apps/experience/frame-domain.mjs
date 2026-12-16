@@ -124,6 +124,8 @@ export function validateLayout(layout,model){
     for(const k of ["x","y","w","h","compactW","compactH"])if(f[k]!==undefined&&(!Number.isFinite(f[k])||(["w","h","compactW","compactH"].includes(k)&&f[k]<=0)))fail("Invalid Frame geometry: "+id);
     if((f.x===undefined)!==(f.y===undefined))fail("Incomplete Frame position: "+id);
     if(f.parentFrameId!==undefined&&f.parentFrameId!==null&&!idOk(f.parentFrameId))fail("Invalid visual parent");
+    for(const k of ["collapsed","hidden"])if(f[k]!==undefined&&typeof f[k]!=="boolean")fail("Invalid Frame flag: "+id);
+    if(f.color!==undefined&&(typeof f.color!=="string"||!/^#[0-9a-f]{6}$/i.test(f.color)))fail("Invalid Frame color: "+id);
   }
   assertParents(frames,f=>f.parentFrameId??null,"visual");
   for(const [id,e] of Object.entries(layout.edges)){
@@ -158,14 +160,14 @@ export function migrateLayout(raw,model,presentation=null){
       const g=source[visual];if(!g||!Number.isFinite(g.x)||!Number.isFinite(g.y)){issues.push({kind:"missing-visual-origin",id,parent:visual});continue}
       f.x=d.x-g.x;f.y=d.y-g.y;
     }
-    layout.frames[mapId(id)]=f;
+    const fid=mapId(id);if(own(layout.frames,fid)){issues.push({kind:"frame-id-collision",id,record:d});continue}Object.defineProperty(layout.frames,fid,{value:f,writable:true,enumerable:true,configurable:true});
   }
   for(const id of new Set([...Object.keys(source).filter(k=>k.startsWith(":edge:")).map(k=>k.slice(6)),...Object.keys(presentation?.edgeFrames||{})])){
     const d=source[":edge:"+id]||{},mapping=presentation?.edgeFrames?.[id]||{};
     if(!relations.has(id)){issues.push({kind:"unresolved-edge",id,record:d,mapping});continue}
     const e={};for(const k of ["source","target","label"])if(own(d,k))e[k]=d[k];
     for(const k of ["fromFrameId","toFrameId"])if(mapping[k])e[k]=mapId(mapping[k]);
-    layout.edges[id]=e;
+    Object.defineProperty(layout.edges,id,{value:e,writable:true,enumerable:true,configurable:true});
   }
   if(!issues.length)validateLayout(layout,model);
   return {layout,issues};
@@ -186,7 +188,7 @@ export function projectFrames(m,v,scope,layout){
   const parents=new Map();
   for(const f of nodes.values()){
     let par=f.parentFrameId;
-    if(par===undefined&&f.kind==="primary"&&v.unitHierarchy!==false)par=f.unit.parentId?primaryId(f.unit.parentId):null;
+    if(par===undefined&&f.kind==="primary"&&v.unitHierarchy!==false&&f.unit.parentId&&nodes.has(primaryId(f.unit.parentId)))par=primaryId(f.unit.parentId);
     if(par===undefined&&f.kind==="primary"){
       const candidates=[...new Set(p.relations.filter(r=>r.to===f.unitId&&(v.hierarchy||[]).includes(r.type)).map(r=>primaryId(r.from)).filter(id=>nodes.has(id)))];
       if(candidates.length===1)par=candidates[0];
