@@ -18,8 +18,8 @@ const profile=await mkdtemp(join(tmpdir(),'astermio-ui-'));const chrome=spawn(ex
 let ws;const pause=ms=>new Promise(r=>setTimeout(r,ms));async function until(fn,label){let last;for(let i=0;i<180;i++){try{if(await fn())return}catch(e){last=e}await pause(100)}throw Error('Timed out: '+label+(last?' · '+last.message:''))}
 try{
  let pages;try{await until(async()=>{if(chrome.exitCode!==null)throw Error('Chrome exited '+chrome.exitCode);pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();return pages.some(p=>p.type==='page')},'browser launch')}catch(e){throw Error(e.message+' · '+chromeLogs)};const page=pages.find(p=>p.type==='page');ws=new WebSocket(page.webSocketDebuggerUrl);await new Promise((res,rej)=>{ws.onopen=res;ws.onerror=rej});
- let id=0;const pending=new Map(),errors=[];ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){const p=pending.get(m.id);pending.delete(m.id);if(m.error)p?.reject(Error(m.error.message));else p?.resolve(m.result)}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text+' '+(m.params.exceptionDetails.exception?.description||''))};
- const cmd=(method,params={})=>new Promise((resolve,reject)=>{const mid=++id;pending.set(mid,{resolve,reject});ws.send(JSON.stringify({id:mid,method,params}))});
+ let id=0;const pending=new Map(),errors=[];ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){const p=pending.get(m.id);pending.delete(m.id);if(m.error)p?.reject(Error(m.error.message));else p?.resolve(m.result)}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text+' '+(m.params.exceptionDetails.exception?.description||''));if(m.method==='Page.javascriptDialogOpening'){errors.push('Unexpected dialog: '+m.params.type+' '+m.params.message);ws.send(JSON.stringify({id:++id,method:'Page.handleJavaScriptDialog',params:{accept:true}}))}};
+ const cmd=(method,params={})=>new Promise((resolve,reject)=>{const mid=++id,timer=setTimeout(()=>{pending.delete(mid);reject(Error('CDP command timed out: '+method))},12000);pending.set(mid,{resolve:r=>{clearTimeout(timer);resolve(r)},reject:e=>{clearTimeout(timer);reject(e)}});ws.send(JSON.stringify({id:mid,method,params}))});
  const ev=async expression=>{const r=await cmd('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
  const wait=(expression,label)=>until(()=>ev(expression),label);
  const click=selector=>ev('document.querySelector('+JSON.stringify(selector)+').click()');
@@ -106,6 +106,7 @@ try{
  await click('[data-frame=activity] .drill');await wait('document.querySelector("#crumbs").textContent.includes("Activity revised") && !!document.querySelector("[data-frame=\\"'+child.id+'\\"]")','drill into actual child');
  assert.equal(await ev('!!document.querySelector("[data-frame=activity]")'),false);
  await ev('[...document.querySelectorAll("#crumbs button")].find(b=>b.title==="Back to previous canvas").click()');await wait('!!document.querySelector("[data-frame=activity]")','back from Activity');
+ await click('#saveLayout');await wait('document.querySelector("#saveLayout").disabled && document.querySelector("#layoutState").textContent==="Layout saved"','save contextual layout before leaving');
  await click('#newRelation');await wait('!document.querySelector("#inspector").hidden','relation form');assert.equal(await ev('document.querySelector("#inspector select").options.length'),13);
  await setSelect('#workspace','verinasci');
  await wait('location.search.includes("verinasci") && document.querySelector("#count").textContent.startsWith("0 Units")','isolated workspace');
