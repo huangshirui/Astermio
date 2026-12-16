@@ -1,4 +1,4 @@
-import worker,{selfTest,scopedProject,parentMap,project,validate,visibleRelations,routeEdge,normalizeModel,frameProjection,setFrameDefinition,removeFrameDefinition,bindEdgeFrames,removeUnitReferences} from './worker.mjs';
+import worker,{selfTest,scopedProject,parentMap,project,validate,visibleRelations,routeEdge,normalizeModel,frameProjection,setFrameDefinition,removeFrameDefinition,bindEdgeFrames,removeUnitReferences,scopeView,editableScopeView,applyParentDrop,dropChangesParent} from './worker.mjs';
 import assert from 'node:assert/strict';
 assert.equal(selfTest(),6);
 const store=new Map();let sequence=0;
@@ -17,7 +17,7 @@ assert.deepEqual((await api('/api/experience/layout?view=fields')).data.layout,{
 assert.deepEqual((await api('/api/experience/layout?view=all')).data.layout,{});
 assert.equal((await api('/api/experience/model')).data.version,read.data.version);
 const detail=await api('/api/experience/unit?id=created');assert.equal(detail.data.relations.length,2);
-const page=await worker.fetch(new Request(origin+'/'),{DATA});assert.equal(page.status,200);assert.match(await page.text(),/Astermio 星图 V0.5/);
+const page=await worker.fetch(new Request(origin+'/'),{DATA});assert.equal(page.status,200);assert.match(await page.text(),/Astermio 星图 V0.5.1/);
 const fields=model.views.find(v=>v.id==='fields');
 assert.deepEqual(scopedProject(model,fields,'activity').units,[]);assert.deepEqual(scopedProject(model,model.views[0],'product').units.map(x=>x.id),['activity','goal','note','calendarevent']);
 assert.equal(parentMap(project(model,model.views[0]),model.views[0],'').get('activity'),'product');
@@ -84,4 +84,26 @@ removeUnitReferences(migrated,new Set(['b']));assert.equal(migrated.relations.le
 store.set('workspaces/verinasci/model.json',{etag:'legacy',body:original});
 const migratedRead=await api('/api/experience/model?workspace=verinasci');assert.equal(migratedRead.status,200);assert.equal(migratedRead.data.model.formatVersion,2);assert.equal(store.get('workspaces/verinasci/model.json').body,original,'read does not migrate storage');
 const migratedSave=await api('/api/experience/model?workspace=verinasci',{model:migratedRead.data.model,version:'legacy'});assert.equal(migratedSave.status,200);assert.equal(JSON.parse(store.get('workspaces/verinasci/model.json').body).formatVersion,2);
+// A restricted overview must not filter the actual children in drill-down.
+const narrow={...model.views[0],types:['Product'],relatedOnly:true,relations:['supports']};
+assert.deepEqual(scopedProject(model,narrow,'product').units.map(u=>u.id),['activity','goal','note','calendarevent']);
+const composition=normalizeModel(legacy), overview=composition.views[0];
+const primary={id:'b',unitId:'b',frameKind:'primary'}, group={id:'g',unitId:null,frameKind:'aux'}, target={id:'c',unitId:'c',frameKind:'primary'};
+overview.frames=[{id:'g',unitId:null,title:'Group'}];
+assert.equal(applyParentDrop(composition,overview,'',primary,group),false);
+assert.equal(composition.units.find(u=>u.id==='b').parentId,'a');
+assert.equal(overview.frames.find(f=>f.id==='b').parentFrameId,'g');
+assert.equal(applyParentDrop(composition,overview,'',primary,null,false,group),false);
+assert.equal(composition.units.find(u=>u.id==='b').parentId,'a');
+assert.equal(applyParentDrop(composition,overview,'',primary,target),true);
+assert.equal(composition.units.find(u=>u.id==='b').parentId,'c');
+assert.equal(overview.frames.find(f=>f.id==='b').parentFrameId,'c');
+const reference={id:'ref',unitId:'b',frameKind:'copy'};
+assert.equal(applyParentDrop(composition,overview,'',reference,{id:'a',unitId:'a'}),false);
+assert.equal(composition.units.find(u=>u.id==='b').parentId,'c');
+assert.equal(validate(composition),null);
+const scoped=editableScopeView(overview,'c');scoped.frames=[{id:'sg',unitId:null,title:'Scope group'}];
+assert.equal(validate(composition),null);assert.ok(!overview.frames.some(f=>f.id==='sg'));
+assert.equal(frameProjection(scopedProject(composition,overview,'c'),scopeView(overview,'c'),'c').units.some(f=>f.id==='sg'),true);
+assert.equal(frameProjection(project(composition,overview),overview,'').units.some(f=>f.id==='sg'),false);
 console.log('V0.1 domain and HTTP/storage contract tests passed (mock R2).');
