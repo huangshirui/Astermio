@@ -1,0 +1,20 @@
+name: Frame domain regression
+on:
+  pull_request:
+    paths:
+      - 'apps/experience/**'
+      - 'FEATURE_BASELINE.md'
+      - '.github/workflows/frame-domain.yml'
+  push:
+    branches: [main, 'integration/**']
+permissions:
+  contents: read
+jobs:
+  frame-domain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node apps/experience/frame-domain.test.mjs
