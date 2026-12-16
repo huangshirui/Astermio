@@ -24,4 +24,7 @@ test("legacy geometry preserved",()=>{const x={":frame:g":{name:"G",x:100,y:200,
 test("legacy ref migration",()=>{const y=migrateLayout({ref:{x:10,y:20}},m,{frames:[{id:"ref",unitId:"b"}],hiddenFrames:["b"],edgeFrames:{db:{fromFrameId:"d",toFrameId:"ref"}}});assert(y.layout.frames.ref.kind==="reference"&&y.layout.frames[primaryId("b")].hidden&&y.layout.edges.db.toFrameId==="ref","legacy frame")});
 test("orphans reported",()=>{const y=migrateLayout({unknown:{x:1,y:2}},m);assert(y.issues.length===1&&y.issues[0].record.x===1,"orphan")});
 test("idempotence",()=>{assert(JSON.stringify(migrateModel(m).model)===JSON.stringify(m)&&JSON.stringify(migrateLayout(layout,m).layout)===JSON.stringify(layout),"idempotence")});
+test("view relation hierarchy without semantic parent",()=>{const v={...m.views[0],hierarchy:["uses"],unitHierarchy:false};const p=projectFrames(m,v,"",emptyLayout());assert(p.parents.get(primaryId("b"))===primaryId("d"),"relation hierarchy");assert(m.units.find(u=>u.id==="b").parentId==="a","semantic unchanged")});
+test("explicit visual root overrides composition",()=>{const x=emptyLayout();x.frames[primaryId("b")]={kind:"primary",unitId:"b",parentFrameId:null};assert(!projectFrames(m,m.views[0],"",x).parents.has(primaryId("b")),"explicit root")});
+test("invalid flag/color rejected",()=>{const x=clone(layout);x.frames.ref.color="red";reject(()=>validateLayout(x,m),"color");x.frames.ref.color="#ff0000";x.frames.ref.hidden="yes";reject(()=>validateLayout(x,m),"flag")});
 console.log(n + ' frame domain tests passed');
