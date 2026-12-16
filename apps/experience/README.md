@@ -19,11 +19,11 @@ Each projected Unit has an implicit primary frame, whose ID is the Unit ID. A Vi
 
 A copy is another frame referencing the same Unit, not another semantic record. Editing Unit facts updates all copies. Visual grouping, duplication and removal affect only the current View. A relation is rendered once, using its selected frame endpoints or the default instances. Auxiliary frames cannot be semantic relation endpoints. Invalid frame references, cycles and mismatched edge endpoints are rejected.
 
-Canvas coordinates, size, color, expansion and edge routing are stored in the separate per-view Layout, keyed by frame ID. Existing primary-frame layout IDs remain compatible. Plain drag changes only Layout. Ctrl+drag or the visual-parent selector changes only visual grouping. The composition-parent field explicitly edits Unit structure. Canvas Delete for a single frame removes its visual instance, not the Unit. The semantic editor has an explicit Unit delete operation.
+Canvas coordinates, size, color, expansion and edge routing are stored in the separate per-view Layout, keyed by frame ID. Existing primary-frame layout IDs remain compatible. Plain drag changes only Layout. Ctrl+drag of a primary Unit onto a Unit sets its composition parent and visual placement; onto a Group it changes only visual grouping. Group and Unit Reference drags change only visual grouping. Removing a Unit from a Group does not alter composition. The Parent and View Parent controls explicitly distinguish these operations. Canvas Delete for a single frame removes its visual instance, not the Unit. The semantic editor has an explicit Unit delete operation.
 
 ## Navigation
 
-Expand/collapse stays within the current canvas. Focus changes only the camera; double-clicking a node also focuses it. The previous ambiguous relation-neighborhood drill-down is not exposed as a canvas action. Table and Tree operate on projected Units rather than auxiliary frames or duplicate instances.
+Expand/collapse stays within the current canvas. Focus changes only the camera; double-clicking a node focuses it. Drill down opens the real composition descendants regardless of the overview filter, with a breadcrumb/back action and separate scope layout. Scope-specific presentation overrides are stored in the current View. Table and Tree operate on projected Units rather than Groups or duplicate instances. New Units default to the viewport center, or inside a selected Unit, Unit Reference or Group. A Group changes visual placement only; an open drill scope supplies the default composition parent when no object is selected.
 
 ## Persistence and preview
 
