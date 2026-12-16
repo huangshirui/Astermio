@@ -68,8 +68,8 @@ try{
  const uid=saved().units.find(u=>u.name==='New component').id;await wait('[...document.querySelectorAll(".nodeName")].some(n=>n.textContent==="New component")','new unit shown');
  await click('#newFrame');await wait('!!document.querySelector(".node.auxFrame")','add auxiliary frame');
  const aux=await ev('document.querySelector(".node.auxFrame").dataset.frame');await setInput('#inspector input','Presentation group');await textClick('#inspector button','Apply title');
- await selectFrame(uid);await setSelect('#inspector select',aux);await wait('!!document.querySelector("[data-frame='+uid+']")','visual reparent');
- await textClick('#inspector button','Duplicate frame');await wait('document.querySelectorAll("[data-unit='+uid+']").length===2','unit copied as a frame');
+ await selectFrame(uid);await setSelect('#inspector select',aux);await wait('!!document.querySelector("[data-frame=\\"'+uid+'\\"]")','visual reparent');
+ await textClick('#inspector button','Duplicate frame');await wait('document.querySelectorAll("[data-unit=\\"'+uid+'\\"]").length===2','unit copied as a frame');
  const copy=await ev('document.querySelector(".node.copyFrame").dataset.frame');assert.notEqual(copy,uid);
  await ev('(()=>{const e=document.querySelector("#inspector input[type=color]");e.value="#059669";e.dispatchEvent(new Event("change",{bubbles:true}))})()');
  await click('#save');await until(()=>saved().views.find(v=>v.id==='fields').frames.some(f=>f.id===copy),'save visual frames');
@@ -78,13 +78,13 @@ try{
  assert.equal(saved().views.find(v=>v.id==='fields').frames.find(f=>f.id===uid).parentFrameId,aux);
  assert.equal(saved().views.find(v=>v.id==='fields').frames.find(f=>f.id===copy).unitId,uid);
  await textClick("#inspector button","Edit");await setInput('#inspector input','Renamed component');await textClick('#inspector button','Apply & save');await until(()=>saved().units.find(u=>u.id===uid).name==='Renamed component','rename shared unit');
- assert.equal(await ev('[...document.querySelectorAll("[data-unit='+uid+'] .nodeName")].filter(n=>n.textContent==="Renamed component").length'),2);
+ assert.equal(await ev('[...document.querySelectorAll("[data-unit=\\"'+uid+'\\"] .nodeName")].filter(n=>n.textContent==="Renamed component").length'),2);
  await selectFrame(copy);await textClick('#inspector button','Remove frame from view');await click('#save');await until(()=>!saved().views.find(v=>v.id==='fields').frames.some(f=>f.id===copy),'remove copy frame only');
- assert.equal(saved().units.filter(u=>u.id===uid).length,1);assert.equal(await ev('document.querySelectorAll("[data-unit='+uid+']").length'),1);
+ assert.equal(saved().units.filter(u=>u.id===uid).length,1);assert.equal(await ev('document.querySelectorAll("[data-unit=\\"'+uid+'\\"]").length'),1);
  await selectFrame(uid);await textClick('#inspector button','Remove frame from view');await click('#save');await until(()=>saved().views.find(v=>v.id==='fields').hiddenFrames.includes(uid),'hide primary frame only');
- assert.equal(saved().units.length,11);assert.equal(await ev('document.querySelectorAll("[data-unit='+uid+']").length'),0);
+ assert.equal(saved().units.length,11);assert.equal(await ev('document.querySelectorAll("[data-unit=\\"'+uid+'\\"]").length'),0);
  await click('#unitList');await wait('!!document.querySelector("#inspector input[placeholder=\\"Search units\\"]")','workspace unit browser');
- await ev('[...document.querySelectorAll("#inspector .relrow")].find(r=>r.textContent.includes("Renamed component")).querySelectorAll("button")[1].click()');await wait('!!document.querySelector("[data-unit='+uid+']")','restore hidden primary frame');
+ await ev('[...document.querySelectorAll("#inspector .relrow")].find(r=>r.textContent.includes("Renamed component")).querySelectorAll("button")[1].click()');await wait('!!document.querySelector("[data-unit=\\"'+uid+'\\"]")','restore hidden primary frame');
  await click('#save');await until(()=>!saved().views.find(v=>v.id==='fields').hiddenFrames.includes(uid),'restored view saved');
  await click('#newRelation');await wait('!document.querySelector("#inspector").hidden','relation form');assert.equal(await ev('document.querySelector("#inspector select").options.length'),11);
  await setSelect('#workspace','verinasci');
