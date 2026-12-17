@@ -40,6 +40,8 @@ parent: example-app
 - `id` 用于关联 Relationship、Layout、Runtime State、Work State 和外部事实源；
 - 展示名称（name）可以修改，但不应轻易改变稳定 ID。
 
+当前 Experience 的 Unit 可包含 `properties`（结构化文本属性）与可选的 `notes`（Markdown 正文）。同一 Unit 可以在一个 View 中具有多个同等地位的展示 Frame，共享同一份属性与 Notes；不复制语义数据。每个可见实例均参与同一 Unit 的 Relationship 展示；两端存在多个实例时优先在共同容器中配对，避免生成无意义的全组合连线。每条展示连线可拥有独立布局，语义 Relationship 仍只有一条。Duplicate 和 Remove from View 仅修改 Layout，Delete Unit 才删除语义对象及全部展示。移除 Unit 展示 Frame 时，嵌套于该实例的展示子树一并隐藏，不自动提升到画布上；其他独立实例仍保留。删除虚拟 Frame 则保留其内部 Unit 的画布绝对位置。
+
 ## 4. 类型（Type）
 
 Type 回答：**这个 Unit 是什么？**
@@ -64,7 +66,7 @@ Type 回答：**这个 Unit 是什么？**
 
 Canonical Model 不保存“六边形 / 圆柱”这种 UI 决策。Web 根据 Type 映射视觉形态。
 
-Workspace 可以扩展自定义 Type。
+Workspace 可以扩展自定义 Type。当前 Experience 中，Type 定义包含属性字段及可选 `defaultColor`（十六进制 RGB）。创建 Unit 时记录这一初始展示默认值；已有 Unit 不随 Type 默认色变化而自动重着色。实际 Frame 色彩由独立 Layout 覆盖。用户界面统一称 Type，Schema 仅指技术结构定义。
 
 ## 5. 包含关系（Containment）
 
@@ -117,7 +119,7 @@ to: example-platform.identity
 type: depends_on
 ```
 
-V0.1 不允许 Relationship 跨 Workspace。
+V0.1 不允许 Relationship 跨 Workspace。当前 Experience 要求有向关系三元组 `(from, to, type)` 唯一；反向关系及不同类型均允许。
 
 ## 7. 侧面（Facet）
 
@@ -161,6 +163,8 @@ View 回答：**当前想看系统的哪一面？**
 - Collaboration View（协作视图）
 
 V0.1 的多个 View 共享同一套结构 Layout，只切换显示哪些 Facet / 状态信息。
+
+当前 Experience 的 View 可设置 `showRelationLabels`，默认为 true；隐藏关系名称不会隐藏线或撤销关系。虚拟 Frame 背景位于同级 Unit 展示框下方，Frame 的显示层级不属于 Unit 语义。虚拟 Frame 的名称、背景和归属属于 Layout；框的展示归属通过画布操作调整，不作为 Unit 的第二种 Parent 字段暴露。
 
 ## 9. 布局（Layout）
 
@@ -228,3 +232,4 @@ Active Draft 同时可以拥有 Default / Personal Working Layout（默认 / 个
 10. Runtime State / Work State 变化不得制造 Definition Revision；
 11. Layout 必须显式绑定 Active Draft 或 Published Revision；Draft Working Layout 只能绑定当前 Draft，Published Layout 必须绑定具体 Revision；
 12. V0.1 不在两个 Published Revision 之间自动迁移 Layout。
+

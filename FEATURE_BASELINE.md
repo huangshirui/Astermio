@@ -1,0 +1,63 @@
+# Astermio feature baseline — integration v0.6
+
+This is a product contract and release checklist, not a declaration that tests pass.
+Baseline: current main (7ddca0f), historical frame-model branch / PR #26, and agreed interaction changes.
+Do not copy production models, storage credentials, or workspace-specific examples into the repository.
+Frame integration must not regress current edit/session, responsive or workspace behavior.
+
+## Required functionality
+
+| ID | Acceptance contract |
+|---|---|
+| WSP-01 | Switch isolated workspaces; create, rename, soft-delete and restore; stable IDs; reject deleting last active workspace |
+| MOD-01 | One Unit per ID; text properties and schema required fields; no per-object Apply/Save |
+| MOD-02 | Single semantic parentId; cycle and dangling-parent protection; arbitrary Relation types do not define composition |
+| MOD-03 | Model edit session, cache changes, Save Changes, Cancel; valid edits visible immediately; viewing hides semantic editing controls |
+| MOD-04 | Model undo/redo; coalesce typing, restore related layout changes without discarding independent changes |
+| MOD-05 | Create Unit at viewport center/current scope; selected primary/reference creates semantic child; selected visual frame creates scope child and visual membership |
+| MOD-06 | Delete real Unit only via explicit semantic delete; clean relations and frame references |
+| MOD-07 | Relation CRUD, schema CRUD, import/export, browse workspace objects |
+| VW-01 | View tabs, creation/edit/deletion, renderer switch; filters shared by expand and drill |
+| VW-02 | Independent layouts per workspace/view/scope; preserve unsaved caches on navigation |
+| VW-03 | Configure semantic hierarchy display, independent of semantic parent |
+| FRM-01 | One logical Unit may have a primary frame plus any number of reference frames, each with stable frame identity |
+| FRM-02 | Reference frame shares live name/type/properties, independent location/size/color/visual parent, reference icon |
+| FRM-03 | Visual frame has no Unit, supports nested groups, rename, delete without deleting members, move and resize |
+| FRM-04 | Create/remove reference, hide/restore primary, visual parent changes and frame CRUD work in viewing mode and save via Layout |
+| FRM-05 | Frame and Unit identity separate in selection, layout, hit testing and relationship endpoints |
+| FRM-06 | Ctrl drag primary into actual Unit changes semantic parent in edit mode; into visual frame only changes layout; reference drag only changes visual parent |
+| FRM-07 | Independent visual parent selector, no visual cycles; parent move carries descendants; dynamic title boundary |
+| FRM-08 | Delete key affects selected visual instance; explicit Delete Unit affects model. No silent semantic deletion |
+| NAV-01 | Pan, zoom, fit, locate, focus, negative coordinates |
+| NAV-02 | Expand in place retains external context; drill uses semantic descendants and same View filters, no external relations; no buttons when no eligible children |
+| NAV-03 | Drill-up restores camera/state; breadcrumbs; no implicit View filter change |
+| SEL-01 | Single/multi/box select, deselect; selected/dragged frames raised |
+| REL-01 | Drag anchor to Unit creates Relation in edit cache, visible under current View; no silent filter change |
+| REL-02 | Drag anchor to blank creates Unit and Relation at release point; one Model undo |
+| REL-03 | Dynamic anchors, edge selection/delete, reverse direction, endpoint replacement |
+| REL-04 | Edge layout binds a Relation to particular Frame endpoints; default once per relation; move to same Unit's reference is Layout-only |
+| REL-05 | Orthogonal obstacle avoidance, lane separation, label avoidance and manual label placement |
+| LAY-01 | Layout edit allowed in viewing and editing; independent Save/Restore; model cancel does not discard unrelated layouts |
+| LAY-02 | Layout undo/redo, one drag one operation; undo/redo consistent for cross-layer actions |
+| LAY-03 | Density, edge visibility, colors, size, collapsed state; no semantic changes |
+| UI-01 | No visible version; toolbar groups, View tabs, canvas controls, menu layering/outside close |
+| UI-02 | Desktop right inspector; narrow viewport bottom drawer; touch ability alone does not change desktop layout |
+| UI-03 | Touch pan/pinch, mobile alternate hierarchy controls; minimap viewport and navigation |
+| UI-04 | Unit identity separate from properties; text areas auto-grow, manual vertical resize, wrap long URLs |
+| UI-05 | Application dialogs, no native alert/confirm/prompt; browser beforeunload exception; consistent select arrow padding |
+| UI-06 | Canvas/Table/Tree remain usable; relations independently queryable; no giant child/relation list in main inspector |
+| DATA-01 | Legacy Model/Layout read-only audit and dry run; preserve IDs, property content, ordinary Relation IDs and metadata; explicit containment conversion approval |
+| DATA-02 | Preserve layouts, group membership, anchors, labels and old frame definitions; never overwrite original on dry run |
+| DATA-03 | Production backup and rollback tested before migration; optimistic concurrency; no production write during preview |
+
+Deferred: alignment, distribute, automatic layout, View tab drag ordering, durable unsaved edit recovery unless separately approved.
+
+## Release gates
+
+1. Unit tests for canonical model, frame projection, migration, storage validation and undo.
+2. Browser interaction regression against synthetic fixture covering all applicable IDs. Test desktop and mobile widths, touch-enabled wide desktop, and both edit modes.
+3. Read-only production inventory, dry-run conversion with zero unresolved conflicts, backup verification, reversible migration procedure.
+4. No release from an independent stale feature branch. Integrate from main, review with current baseline, merge only after gates pass and preview approval.
+5. Do not mark a requirement passed merely because source code exists. Record actual test commands/results and untested limitations.
+
+Current integration state: baseline and migration/projection foundation only. The runtime workbench must be integrated and verified before release.
