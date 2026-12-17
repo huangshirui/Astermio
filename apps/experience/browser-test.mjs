@@ -131,6 +131,8 @@ try{
  await selectFrame('primary:activity');await wait('!document.querySelector("#inspector").hidden','mobile inspector');await textClick('#inspector button','Unit');await click('#inspector .notesEntry');await wait('!document.querySelector("#notesPanel").hidden','mobile full screen Notes');assert.equal(await ev('getComputedStyle(document.querySelector("#notesPanel")).position'),"fixed");await click('#notesPanel .notesHead button');
  await cmd('Emulation.clearDeviceMetricsOverride');
  await ev('document.querySelector("#workspace").value="verinasci";document.querySelector("#workspace").dispatchEvent(new Event("change",{bubbles:true}))');
+ await wait('location.search.includes("verinasci") || !!document.querySelector(".appDialog")','workspace switch or confirmation');
+ if(await ev('!!document.querySelector(".appDialog")')){assert.match(await ev('document.querySelector(".appDialog").textContent'),/Switch workspace/);await textClick('.appDialog button','Switch')}
  await wait('location.search.includes("verinasci") && document.querySelector("#count").textContent.startsWith("0 Units")','isolated workspace');
  assert.equal(await ev('!!document.querySelector("[data-unit=activity]")'),false);
  assert.deepEqual(errors,[]);console.log('Chromium experience checks passed: frame identity, layout isolation, edit, hide/restore, undo, scope, renderers and mobile.');
