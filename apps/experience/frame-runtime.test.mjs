@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "./worker.mjs";
+import {runtime} from "./frame-runtime.mjs";
+import {emptyLayout,primaryId} from "./frame-domain.mjs";
+const u=(id,parentId=null)=>({id,parentId,type:"Service",name:id,properties:{}});
+const model={formatVersion:3,units:[u("a"),u("b","a"),u("c")],relations:[{id:"r",from:"b",to:"c",type:"calls",properties:{}}],schemas:[],views:[{id:"all",name:"All",types:[],relations:[],relatedOnly:false}]};
+test("canonical editing map round-trips and maintains distinct visual endpoints",()=>{
+ const data=runtime.unpack(emptyLayout());
+ Object.assign(data,{"primary:b":{kind:"primary",unitId:"b",x:10,y:20},"ref:b":{kind:"reference",unitId:"b",x:200,y:50,parentFrameId:null},":frame:g":{kind:"visual",unitId:null,title:"Group",x:0,y:0},"primary:c":{kind:"primary",unitId:"c",parentFrameId:":frame:g",x:30,y:40},":edge:r":{fromFrameId:"ref:b",toFrameId:"primary:c",source:{side:1,offset:.5}}});
+ const layout=runtime.pack(data,model);assert.deepEqual(runtime.unpack(layout),data);
+ const p=runtime.projection(model,model.views[0],"",data);assert.equal(p.units.length,5);assert.equal(p.parents.get("primary:b"),"primary:a");assert.equal(p.parents.get("primary:c"),":frame:g");assert.equal(p.relations[0].from,"ref:b");assert.equal(p.relations[0].unitFrom,"b");
+ assert.equal(runtime.projection(model,model.views[0],"a",data).relations.length,0);
+ const hidden={...data,"primary:b":{...data["primary:b"],hidden:true}};assert.equal(runtime.projection(model,model.views[0],"",hidden).units.filter(x=>x.unitId==="b").length,1);
+ const removed={...data,"ref:b":null};assert.equal(runtime.projection(model,model.views[0],"",removed).relations[0].from,"primary:b");
+ assert.equal(runtime.pack(removed,model).edges.r.fromFrameId,undefined);
+});
+test("projection rejects a combined semantic and visual cycle",()=>{
+ assert.throws(()=>runtime.projection(model,model.views[0],"",{"primary:a":{kind:"primary",unitId:"a",parentFrameId:"primary:b"}}),/cycle/);
+});
+function memory(initial={}){
+ const store=new Map(Object.entries(initial).map(([k,v])=>[k,{etag:crypto.randomUUID(),body:JSON.stringify(v)}]));let writes=0;
+ const env={DATA:{async get(k){const o=store.get(k);return o?{etag:o.etag,json:async()=>JSON.parse(o.body)}:null},async put(k,body,{onlyIf}={}){const prev=store.get(k);if(onlyIf?.etagMatches&&onlyIf.etagMatches!==prev?.etag||onlyIf?.etagDoesNotMatch==="*"&&prev)return null;writes++;const next={etag:crypto.randomUUID(),body};store.set(k,next);return {etag:next.etag}}}};
+ return {env,store,writes:()=>writes};
+}
+const origin="https://example.com";
+async function request(env,path,body){const response=await worker.fetch(new Request(origin+path,body===undefined?{}:{method:"PUT",headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify(body)}),env);return {status:response.status,body:await response.json()}}
+const mp="/api/experience/model?workspace=example",lp="/api/experience/layout?workspace=example&view=all";
+test("Worker serves canonical seed and independently stores validated frame layout",async()=>{
+ const {env,store}=memory({"model.json":model});
+ const m=await request(env,mp);assert.equal(m.status,200);assert.equal(m.body.model.formatVersion,3);
+ const l=await request(env,lp);assert.equal(l.status,200);assert.deepEqual(l.body.layout,emptyLayout());
+ const layout=runtime.pack({"ref:b":{kind:"reference",unitId:"b",x:22,y:33},":edge:r":{fromFrameId:"ref:b",toFrameId:"primary:c"}},model);
+ const saved=await request(env,lp,{layout,version:l.body.version});assert.equal(saved.status,200);
+ assert.deepEqual((await request(env,lp)).body.layout,layout);assert.deepEqual(JSON.parse(store.get("model.json").body),model);
+ assert.equal((await request(env,lp,{layout,version:l.body.version})).status,409);
+ const invalid=structuredClone(layout);invalid.edges.r.fromFrameId=primaryId("a");assert.equal((await request(env,lp,{layout:invalid,version:saved.body.version})).status,422);
+ const bad=structuredClone(model);bad.units[0].parentId="b";assert.equal((await request(env,mp,{model:bad,version:m.body.version})).status,422);
+ const updated=structuredClone(model);updated.units=updated.units.filter(u=>u.id!=="b");updated.relations=[];assert.equal((await request(env,mp,{model:updated,version:m.body.version})).status,200);assert.deepEqual((await request(env,lp)).body.layout,emptyLayout());
+});
+test("legacy storage refuses to mutate or silently migrate",async()=>{
+ const legacy={...model};delete legacy.formatVersion;
+ const {env,writes}=memory({"model.json":legacy});
+ assert.equal((await request(env,mp)).status,409);assert.equal((await request(env,lp)).status,409);assert.equal((await request(env,mp,{model,version:null})).status,409);assert.equal(writes(),0);
+});
+test("Worker HTML includes executable shared domain and runtime",async()=>{
+ const res=await worker.fetch(new Request(origin+"/"),{});const html=await res.text();const script=html.split("<script>")[1].split("</script>")[0];assert.doesNotThrow(()=>new Function(script));const prefix=script.slice(0,script.indexOf("function validate(m)"));const api=new Function(prefix+";return {validateModel,pack,unpack,projection}")();assert.equal(api.validateModel(model),true);assert.deepEqual(api.pack(api.unpack(emptyLayout()),model),emptyLayout());
+});

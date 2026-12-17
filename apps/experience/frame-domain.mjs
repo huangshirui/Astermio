@@ -1,5 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// A single self-contained domain implementation shared by the Worker and browser.
+export function createFrameDomain(){
 // Canonical frame domain. Pure functions: no R2 or DOM writes.
-export const FORMAT = 3;
+const FORMAT = 3;
 const clone = x => JSON.parse(JSON.stringify(x));
 const own = (o,k) => Object.hasOwn(o,k);
 const object = x => x && typeof x === "object" && !Array.isArray(x);
@@ -25,7 +28,7 @@ function assertParents(byId,parent,label){
     }
   }
 }
-export function validateModel(m){
+function validateModel(m){
   if(!object(m)||m.formatVersion!==FORMAT) fail("Unsupported model format");
   const units=index(m.units,"Unit"),rels=index(m.relations,"Relation"),schemas=index(m.schemas,"Schema"),views=index(m.views,"View");
   if(!views.size) fail("At least one View required");
@@ -48,14 +51,14 @@ export function validateModel(m){
   return true;
 }
 // Reports candidates; never guesses whether a legacy contains Relation is composition.
-export function auditModel(raw){
+function auditModel(raw){
   const units=index(raw.units,"Unit"),relations=index(raw.relations,"Relation");
   const candidates=[...relations.values()].filter(r=>r.type==="contains").map(r=>({id:r.id,from:r.from,to:r.to,hasProperties:Object.keys(r.properties||{}).length>0}));
   const parents=new Map();
   for(const r of candidates){if(!parents.has(r.to))parents.set(r.to,new Set());parents.get(r.to).add(r.from)}
   return {format:raw.formatVersion??1,units:units.size,relations:relations.size,candidates,multipleParents:[...parents].filter(([,p])=>p.size>1).map(([id,p])=>({id,parents:[...p]})),legacyScopedViews:(raw.views||[]).flatMap(v=>Object.keys(v.scopeViews||{}).map(scope=>({viewId:v.id,scope})))};
 }
-export function migrateModel(raw,decisions={}){
+function migrateModel(raw,decisions={}){
   if(raw.formatVersion===FORMAT){validateModel(raw);return {model:clone(raw),converted:[],legacyPresentations:[]}}
   if(![1,2].includes(raw.formatVersion??1)) fail("Unsupported legacy model format");
   const audit=auditModel(raw),m=clone(raw),converted=[],legacyPresentations=[];
@@ -89,14 +92,14 @@ export function migrateModel(raw,decisions={}){
   }
   validateModel(m);return {model:m,converted,legacyPresentations};
 }
-export function semanticDescendants(m,scope){
+function semanticDescendants(m,scope){
   if(!scope)return new Set(m.units.map(u=>u.id));
   if(!m.units.some(u=>u.id===scope))return new Set();
   const children=new Map();for(const u of m.units){if(!children.has(u.parentId))children.set(u.parentId,[]);children.get(u.parentId).push(u.id)}
   const seen=new Set([scope]),q=[scope];for(let i=0;i<q.length;i++)for(const id of children.get(q[i])||[])if(!seen.has(id)){seen.add(id);q.push(id)}
   seen.delete(scope);return seen;
 }
-export function projectScope(m,v,scope=""){
+function projectScope(m,v,scope=""){
   const descendants=semanticDescendants(m,scope),included=new Set(v.includeUnits||[]);
   let units=m.units.filter(u=>descendants.has(u.id)&&(included.has(u.id)||!v.types.length||v.types.includes(u.type)));
   const ids=new Set(units.map(u=>u.id));
@@ -109,9 +112,9 @@ export function projectScope(m,v,scope=""){
   const retained=new Set(units.map(u=>u.id));
   return {units,relations:relations.filter(r=>retained.has(r.from)&&retained.has(r.to))};
 }
-export function primaryId(unitId){return "primary:"+unitId}
-export function emptyLayout(){return {formatVersion:FORMAT,frames:{},edges:{}}}
-export function validateLayout(layout,model){
+function primaryId(unitId){return "primary:"+unitId}
+function emptyLayout(){return {formatVersion:FORMAT,frames:{},edges:{}}}
+function validateLayout(layout,model){
   if(!object(layout)||layout.formatVersion!==FORMAT||!object(layout.frames)||!object(layout.edges))fail("Invalid Layout");
   const units=new Map(model.units.map(u=>[u.id,u])),relations=new Map(model.relations.map(r=>[r.id,r])),frames=new Map(Object.entries(layout.frames));
   // Implicit primary frames need not be persisted.
@@ -138,7 +141,7 @@ export function validateLayout(layout,model){
   return true;
 }
 // Legacy model/layout are left unchanged; callers must review discarded/orphaned records.
-export function migrateLayout(raw,model,presentation=null){
+function migrateLayout(raw,model,presentation=null){
   if(raw.formatVersion===FORMAT){validateLayout(raw,model);return {layout:clone(raw),issues:[]}}
   const layout=emptyLayout(),issues=[],units=new Set(model.units.map(u=>u.id)),relations=new Set(model.relations.map(r=>r.id)),defs=new Map((presentation?.frames||[]).map(f=>[f.id,f]));
   const mapId=id=>units.has(id)?primaryId(id):id;
@@ -172,7 +175,7 @@ export function migrateLayout(raw,model,presentation=null){
   if(!issues.length)validateLayout(layout,model);
   return {layout,issues};
 }
-export function projectFrames(m,v,scope,layout){
+function projectFrames(m,v,scope,layout){
   validateLayout(layout,m);
   const p=projectScope(m,v,scope),unitMap=new Map(p.units.map(u=>[u.id,u])),nodes=new Map();
   for(const u of p.units){
@@ -206,3 +209,8 @@ export function projectFrames(m,v,scope,layout){
   }
   return {frames:[...nodes.values()],parents,edges};
 }
+
+
+return {FORMAT,validateModel,auditModel,migrateModel,semanticDescendants,projectScope,primaryId,emptyLayout,validateLayout,migrateLayout,projectFrames};
+}
+export const {FORMAT,validateModel,auditModel,migrateModel,semanticDescendants,projectScope,primaryId,emptyLayout,validateLayout,migrateLayout,projectFrames}=createFrameDomain();
