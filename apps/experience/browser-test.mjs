@@ -40,6 +40,17 @@ try{
  await click('#saveLayout');await until(()=>store.has('layouts/all.json'),'explicit layout save');
  assert.equal(layoutStored().frames['primary:product'].collapsed,false);
  assert.equal(store.has('model.json'),false);
+ // Every occurrence of a parent has its own expansion control and semantic children.
+ await selectFrame('primary:product');await textClick('#inspector button','Layout');await textClick('#inspector button','Duplicate in View');
+ await wait('document.querySelectorAll("[data-unit=product] .expander").length===2','both parent occurrences can expand');
+ const productRef=await ev('document.querySelector("[data-unit=product][data-frame^=ref]").dataset.frame');
+ await click('[data-frame="'+productRef+'"] .expander');
+ await wait('document.querySelectorAll("[data-unit=activity]").length===2','duplicate expands its own children');
+ assert.equal(await ev('document.querySelectorAll("[data-unit=product] .expander[aria-label^=Collapse]").length'),2);
+ await click('[data-frame="'+productRef+'"] .expander');
+ await wait('document.querySelectorAll("[data-unit=activity]").length===1','duplicate collapse does not collapse original');
+ await click('#restoreLayout');
+ await wait('document.querySelectorAll("[data-unit=product]").length===1','restore removes test duplicate');
  await selectFrame('primary:activity');
  await wait('!document.querySelector("#inspector").hidden','open inspector');
  await textClick('#inspector button','Layout');await textClick('#inspector button','Duplicate in View');
@@ -48,7 +59,8 @@ try{
  assert.equal(await ev('document.querySelector("[data-frame^=ref].selected")!==null'),true);
  assert.equal(await ev('document.querySelectorAll(".node .type,.referenceIcon,.copyFrame").length'),0);
  assert.equal(await ev('!!document.querySelector("[data-frame^=ref] .resize svg")'),true);
- await ev('(()=>{const e=document.querySelector("#nodeColor");e.value="#059669";e.dispatchEvent(new Event("change",{bubbles:true}))})()');
+ await ev('(()=>{const e=document.querySelector("#inspector input[type=color]");e.value="#059669";e.dispatchEvent(new Event("change",{bubbles:true}))})()');
+ assert.equal(await ev('document.querySelector("#nodeColor")'),null);
  await click('#saveLayout');await until(()=>layoutStored().frames[ref]?.color==="#059669",'reference layout saved');
  assert.equal(layoutStored().frames['primary:activity']?.color,undefined);
  assert.equal(store.has("model.json"),false);
@@ -56,8 +68,8 @@ try{
  await selectFrame(ref);await textClick('#inspector button','Unit');
  await ev('(()=>{const e=document.querySelector("#inspector input");e.value="Activity revised";e.dispatchEvent(new Event("input",{bubbles:true}))})()');
  await wait('[...document.querySelectorAll("[data-unit=activity] .nodeName")].every(n=>n.textContent==="Activity revised")','live Unit rename shared by both frames');
- await click('#inspector .notesEntry');await wait('!document.querySelector("#notesPanel").hidden','desktop Notes panel');
- await ev('(()=>{const e=document.querySelector(".notesEditor");e.value="# Test notes";e.dispatchEvent(new Event("input",{bubbles:true}))})()');await textClick('#notesPanel button','Split');await wait('document.querySelector("#notesPanel .notesWorkspace").classList.contains("split")','split Notes editor');await click('#notesPanel .notesHead button');
+ await click('#inspector .notesEntry');await wait('!document.querySelector("#notesPanel").hidden','desktop Notes panel');assert.equal(await ev('!!document.querySelector(".notesHead .notesModes")'),true);assert.equal(await ev('!!document.querySelector("#inspector > .insSticky .insTabs")'),true);
+ await ev('(()=>{const e=document.querySelector(".notesEditor");e.value="# Test notes";e.dispatchEvent(new Event("input",{bubbles:true}))})()');await textClick('#notesPanel button','Split');await wait('document.querySelector("#notesPanel .notesWorkspace").classList.contains("split")','split Notes editor');await click('#notesPanel .notesHead button[aria-label="Close Notes"]');
  assert.equal(store.has('model.json'),false);
  await click('#save');await until(()=>store.has('model.json'),'save semantic edit');
  assert.equal(modelStored().units.find(u=>u.id==='activity').name,'Activity revised');
@@ -128,7 +140,7 @@ try{
  await click('#saveLayout');await wait('document.querySelector("#saveLayout").disabled','scope layout saved');
  await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await wait('innerWidth<=760','narrow viewport');
- await selectFrame('primary:activity');await wait('!document.querySelector("#inspector").hidden','mobile inspector');await textClick('#inspector button','Unit');await click('#inspector .notesEntry');await wait('!document.querySelector("#notesPanel").hidden','mobile full screen Notes');assert.equal(await ev('getComputedStyle(document.querySelector("#notesPanel")).position'),"fixed");await click('#notesPanel .notesHead button');
+ await selectFrame('primary:activity');await wait('!document.querySelector("#inspector").hidden','mobile inspector');await textClick('#inspector button','Unit');await click('#inspector .notesEntry');await wait('!document.querySelector("#notesPanel").hidden','mobile full screen Notes');assert.equal(await ev('getComputedStyle(document.querySelector("#notesPanel")).position'),"fixed");await click('#notesPanel .notesHead button[aria-label="Close Notes"]');
  await cmd('Emulation.clearDeviceMetricsOverride');
  await ev('document.querySelector("#workspace").value="verinasci";document.querySelector("#workspace").dispatchEvent(new Event("change",{bubbles:true}))');
  await wait('location.search.includes("verinasci") || !!document.querySelector(".appDialog")','workspace switch or confirmation');

@@ -21,7 +21,7 @@ export function createFrameRuntime(domain){
       }
       next[id]={...f,parentFrameId:removed.has(parent)?null:parent??null,x,y};
     }
-    for(const id of removed){const f=data[id];if(hidePrimary&&f?.kind==="primary")next[id]={...f,hidden:true};else delete next[id]}
+    for(const id of removed){const f=data[id];if(hidePrimary&&(f?.kind==="primary"||f?.derivedFrom))next[id]={...f,hidden:true};else delete next[id]}
     for(const [key,e] of Object.entries(data)){
       if(!key.startsWith(":edge:")||!e)continue;const n={...e};let changed=false;
       for(const [k,anchor] of [["fromFrameId","source"],["toFrameId","target"]])if(removed.has(e[k])){delete n[k];delete n[anchor];changed=true}
@@ -54,12 +54,12 @@ export function createFrameRuntime(domain){
     const units=projected.frames.map(f=>({
       ...f.unit,id:f.id,unitId:f.unitId,
       name:f.unit?.name??f.title,type:f.unit?.type??"Group",
-      properties:f.unit?.properties??{},frameKind:f.kind
+      properties:f.unit?.properties??{},frameKind:f.kind,derivedFrom:f.derivedFrom
     }));
     return {units,parents:projected.parents,relations:projected.edges.map(e=>({...e.relation,unitFrom:e.relation.from,unitTo:e.relation.to,from:e.fromFrameId,to:e.toFrameId}))};
   }
   function frameRecord(frame,old={},patch={}){
-    return {...old,kind:frame.frameKind,unitId:frame.unitId,...(frame.frameKind==="visual"?{title:frame.name}:{}),...patch};
+    return {...old,kind:frame.frameKind,unitId:frame.unitId,...(frame.derivedFrom?{derivedFrom:frame.derivedFrom}:{}),...(frame.frameKind==="visual"?{title:frame.name}:{}),...patch};
   }
   return {unpack,pack,projection,frameRecord,edgeKey,removeFrames};
 }

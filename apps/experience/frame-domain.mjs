@@ -126,6 +126,7 @@ function projectScope(m,v,scope=""){
   return {units,relations:relations.filter(r=>retained.has(r.from)&&retained.has(r.to))};
 }
 function primaryId(unitId){return "primary:"+unitId}
+function childFrameId(parentId,unitId){return (parentId.startsWith("child:")?parentId:"child:"+encodeURIComponent(parentId))+"/"+encodeURIComponent(unitId)}
 function emptyLayout(){return {formatVersion:FORMAT,frames:{},edges:{}}}
 function validateLayout(layout,model){
   if(!object(layout)||layout.formatVersion!==FORMAT||!object(layout.frames)||!object(layout.edges))fail("Invalid Layout");
@@ -196,19 +197,18 @@ function projectFrames(m,v,scope,layout){
     if(!f.hidden)nodes.set(id,{...f,id,kind:"primary",unitId:u.id,unit:u});
   }
   for(const [id,f] of Object.entries(layout.frames)){
-    if(f.hidden||f.kind==="primary")continue;
+    if(f.hidden||f.kind==="primary"||f.derivedFrom&&f.parentFrameId===f.derivedFrom)continue;
     if(f.kind==="visual")nodes.set(id,{...f,id});
     else if(unitMap.has(f.unitId))nodes.set(id,{...f,id,unit:unitMap.get(f.unitId)});
   }
-  const byUnit=new Map();for(const f of nodes.values())if(f.unitId){if(!byUnit.has(f.unitId))byUnit.set(f.unitId,[]);byUnit.get(f.unitId).push(f.id)}
   const parents=new Map();
   for(const f of nodes.values()){
     let par=f.parentFrameId;
     if(par===undefined&&f.kind==="primary"&&v.unitHierarchy!==false&&f.unit.parentId&&nodes.has(primaryId(f.unit.parentId)))par=primaryId(f.unit.parentId);
-    if(par&&nodes.has(par))parents.set(f.id,par);
+    if(par)parents.set(f.id,par);
   }
   // Explicit layout and semantic-parent cycles are invalid; optional relation hierarchy is best-effort.
-  assertParents(nodes,f=>parents.get(f.id)??null,"projected visual");
+  assertParents(nodes,f=>nodes.has(parents.get(f.id))?parents.get(f.id):null,"projected visual");
   for(const f of nodes.values()){
     if(f.kind!=="primary"||f.parentFrameId!==undefined||parents.has(f.id))continue;
     const candidates=[...new Set(p.relations.filter(r=>r.to===f.unitId&&r.from!==r.to&&(v.hierarchy||[]).includes(r.type)).map(r=>primaryId(r.from)).filter(id=>nodes.has(id)))];
@@ -216,6 +216,29 @@ function projectFrames(m,v,scope,layout){
     let cursor=candidates[0],cycle=false;while(cursor){if(cursor===f.id){cycle=true;break}cursor=parents.get(cursor)}
     if(!cycle)parents.set(f.id,candidates[0]);
   }
+  // Each occurrence projects its semantic children. Generated child slots are
+  // stable across renders and have independent layout/visibility records.
+  if(v.unitHierarchy!==false){
+    const semanticChildren=new Map(),direct=new Map();
+    for(const u of p.units){if(!semanticChildren.has(u.parentId))semanticChildren.set(u.parentId,[]);semanticChildren.get(u.parentId).push(u)}
+    for(const [id,parent] of parents){if(!direct.has(parent))direct.set(parent,new Set());direct.get(parent).add(nodes.get(id)?.unitId)}
+    for(const parent of nodes.values()){
+      if(!parent.unitId)continue;
+      for(const child of semanticChildren.get(parent.unitId)||[]){
+        if(direct.get(parent.id)?.has(child.id))continue;
+        const id=childFrameId(parent.id,child.id),stored=layout.frames[id];
+        if(stored?.hidden||stored&&stored.parentFrameId!==parent.id)continue;
+        // A hidden default occurrence does not suppress children in other occurrences.
+        if(parent.id===primaryId(parent.unitId)&&layout.frames[primaryId(child.id)]?.hidden&&!stored)continue;
+        if(nodes.has(id))continue;
+        nodes.set(id,{...stored,id,kind:"reference",unitId:child.id,unit:child,derivedFrom:parent.id,parentFrameId:parent.id});
+        parents.set(id,parent.id);
+      }
+    }
+  }
+  for(const [id,parent] of parents)if(!nodes.has(parent))parents.delete(id);
+  assertParents(nodes,f=>parents.get(f.id)??null,"projected visual");
+  const byUnit=new Map();for(const f of nodes.values())if(f.unitId){if(!byUnit.has(f.unitId))byUnit.set(f.unitId,[]);byUnit.get(f.unitId).push(f.id)}
   const edges=[];
   for(const r of p.relations){
     const e=layout.edges[r.id]||{};
@@ -227,6 +250,6 @@ function projectFrames(m,v,scope,layout){
 }
 
 
-return {FORMAT,validateModel,auditModel,migrateModel,semanticDescendants,projectScope,primaryId,emptyLayout,validateLayout,migrateLayout,projectFrames};
+return {FORMAT,validateModel,auditModel,migrateModel,semanticDescendants,projectScope,primaryId,childFrameId,emptyLayout,validateLayout,migrateLayout,projectFrames};
 }
-export const {FORMAT,validateModel,auditModel,migrateModel,semanticDescendants,projectScope,primaryId,emptyLayout,validateLayout,migrateLayout,projectFrames}=createFrameDomain();
+export const {FORMAT,validateModel,auditModel,migrateModel,semanticDescendants,projectScope,primaryId,childFrameId,emptyLayout,validateLayout,migrateLayout,projectFrames}=createFrameDomain();
