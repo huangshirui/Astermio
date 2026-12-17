@@ -40,7 +40,7 @@ parent: example-app
 - `id` 用于关联 Relationship、Layout、Runtime State、Work State 和外部事实源；
 - 展示名称（name）可以修改，但不应轻易改变稳定 ID。
 
-当前 Experience 的 Unit 可包含 `properties`（结构化文本属性）与可选的 `notes`（Markdown 正文）。同一 Unit 可以在一个 View 中具有多个同等地位的展示 Frame，共享同一份属性与 Notes；不复制语义数据。Duplicate 和 Remove from View 仅修改 Layout，Delete Unit 才删除语义对象及全部展示。
+当前 Experience 的 Unit 可包含 `properties`（结构化文本属性）与可选的 `notes`（Markdown 正文）。同一 Unit 可以在一个 View 中具有多个同等地位的展示 Frame，共享同一份属性与 Notes；不复制语义数据。每个可见实例均参与同一 Unit 的 Relationship 展示；两端存在多个实例时优先在共同容器中配对，避免生成无意义的全组合连线。每条展示连线可拥有独立布局，语义 Relationship 仍只有一条。Duplicate 和 Remove from View 仅修改 Layout，Delete Unit 才删除语义对象及全部展示。
 
 ## 4. 类型（Type）
 
@@ -164,7 +164,7 @@ View 回答：**当前想看系统的哪一面？**
 
 V0.1 的多个 View 共享同一套结构 Layout，只切换显示哪些 Facet / 状态信息。
 
-当前 Experience 的 View 可设置 `showRelationLabels`，默认为 true；隐藏关系名称不会隐藏线或撤销关系。虚拟 Frame 背景位于同级 Unit 展示框下方，Frame 的显示层级不属于 Unit 语义。
+当前 Experience 的 View 可设置 `showRelationLabels`，默认为 true；隐藏关系名称不会隐藏线或撤销关系。虚拟 Frame 背景位于同级 Unit 展示框下方，Frame 的显示层级不属于 Unit 语义。虚拟 Frame 的名称、背景和归属属于 Layout；框的展示归属通过画布操作调整，不作为 Unit 的第二种 Parent 字段暴露。
 
 ## 9. 布局（Layout）
 

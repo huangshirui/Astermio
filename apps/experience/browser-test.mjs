@@ -34,6 +34,11 @@ try{
  const selectFrame=id=>ev('document.querySelector("[data-frame="+JSON.stringify('+JSON.stringify(id)+')+"]").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');
  const modelStored=()=>JSON.parse(store.get("model.json").body);
  const layoutStored=()=>JSON.parse(store.get("layouts/all.json").body);
+ const center=selector=>ev('(()=>{const r=document.querySelector('+JSON.stringify(selector)+').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');
+ const drag=async(a,b,modifiers=0)=>{await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:a.x,y:a.y,modifiers});await cmd("Input.dispatchMouseEvent",{type:"mousePressed",x:a.x,y:a.y,button:"left",buttons:1,clickCount:1,modifiers});for(let i=1;i<=6;i++)await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:a.x+(b.x-a.x)*i/6,y:a.y+(b.y-a.y)*i/6,button:"left",buttons:1,modifiers});await cmd("Input.dispatchMouseEvent",{type:"mouseReleased",x:b.x,y:b.y,button:"left",buttons:0,clickCount:1,modifiers})};
+ const exposed=frame=>ev(`(()=>{const n=document.querySelector('[data-frame='+JSON.stringify(${JSON.stringify(frame)})+']'),r=n.getBoundingClientRect();for(let y=Math.max(r.top+6,120);y<Math.min(r.bottom-6,innerHeight-45);y+=8)for(let x=Math.max(r.left+6,5);x<Math.min(r.right-6,innerWidth-5);x+=8){const e=document.elementFromPoint(x,y);if(e?.closest('[data-frame]')===n&&!e.closest('button,.resize'))return {x,y}}return null})()`);
+
+ assert.equal(await ev('document.querySelector("#saveLayout").disabled'),true,"generated initial layout is not an unsaved user change");
  await click('[data-unit=product] .nodeAction');
  await wait('!!document.querySelector("[data-unit=activity]")','expand product in viewing mode');
  assert.equal(store.has('layouts/all.json'),false);
@@ -47,10 +52,16 @@ try{
  await click('[data-frame="'+productRef+'"] .expander');
  await wait('document.querySelectorAll("[data-unit=activity]").length===2','duplicate expands its own children');
  assert.equal(await ev('document.querySelectorAll("[data-unit=product] .expander[aria-label^=Collapse]").length'),2);
+ await wait('document.querySelectorAll(".edgeLine[data-relation=r8]").length===2','both expanded occurrences show the internal Relation');
+ const pairs=await ev('[...document.querySelectorAll(".edgeLine[data-relation=r8]")].map(e=>[e.dataset.fromFrame,e.dataset.toFrame])');
+ for(const [from,to] of pairs)assert.equal(await ev('document.querySelector("[data-frame="+JSON.stringify('+JSON.stringify(from)+')+"]").dataset.parentFrame===document.querySelector("[data-frame="+JSON.stringify('+JSON.stringify(to)+')+"]").dataset.parentFrame'),true,"pair children within the same parent occurrence");
+ await click('[data-frame="primary:product"] .expander');
+ await wait('document.querySelectorAll(".edgeLine[data-relation=r8]").length===1 && !!document.querySelector(".edgeLine[data-relation=r8][data-from-frame^=child]")','only expanded reference retains internal Relation');
+ await click('[data-frame="primary:product"] .expander');
  await click('[data-frame="'+productRef+'"] .expander');
  await wait('document.querySelectorAll("[data-unit=activity]").length===1','duplicate collapse does not collapse original');
  await click('#restoreLayout');
- await wait('document.querySelectorAll("[data-unit=product]").length===1','restore removes test duplicate');
+ await wait('document.querySelectorAll("[data-unit=product]").length===1','restore removes test duplicate');assert.equal(await ev('document.querySelector("#saveLayout").disabled'),true);
  await selectFrame('primary:activity');
  await wait('!document.querySelector("#inspector").hidden','open inspector');
  await textClick('#inspector button','Layout');await textClick('#inspector button','Duplicate in View');
@@ -61,10 +72,17 @@ try{
  assert.equal(await ev('!!document.querySelector("[data-frame^=ref] .resize svg")'),true);
  await ev('(()=>{const e=document.querySelector("#inspector input[type=color]");e.value="#059669";e.dispatchEvent(new Event("change",{bubbles:true}))})()');
  assert.equal(await ev('document.querySelector("#nodeColor")'),null);
- await click('#saveLayout');await until(()=>layoutStored().frames[ref]?.color==="#059669",'reference layout saved');
+ await click('#saveLayout');await until(()=>layoutStored().frames[ref]?.color==="#059669",'reference layout saved');await wait('document.querySelector("#saveLayout").disabled','clean after explicit save');await wait('document.querySelectorAll(".edgeLine[data-relation=r8]").length===2','both activity occurrences have visible Relation');
  assert.equal(layoutStored().frames['primary:activity']?.color,undefined);
  assert.equal(store.has("model.json"),false);
  await click('#mode');
+ await selectFrame(ref);await click('#fit');const linkSource=await exposed(ref),linkTarget=await exposed('primary:note');assert.ok(linkSource&&linkTarget,"visible connection endpoints");
+ await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:linkSource.x,y:linkSource.y});
+ await wait('!!document.querySelector("[data-frame="+JSON.stringify('+JSON.stringify(ref)+')+"] .connect:not([hidden])")','connection handle appears');
+ await drag(await center('[data-frame="'+ref+'"] .connect'),linkTarget);
+ await wait('document.querySelector("#modelState").textContent.includes("Unsaved")','drag creates semantic relation');
+ await wait('([...document.querySelectorAll(".edgeLine")].filter(e=>e.dataset.toFrame==="primary:note"&&(e.dataset.fromFrame==="primary:activity"||e.dataset.fromFrame==='+JSON.stringify(ref)+'))).length===2','new Relation rendered on both Activity instances');
+ await click("#undoModel");await wait('document.querySelector("#modelState").textContent==="Editing"','undo test relation');
  await selectFrame(ref);await textClick('#inspector button','Unit');
  await ev('(()=>{const e=document.querySelector("#inspector input");e.value="Activity revised";e.dispatchEvent(new Event("input",{bubbles:true}))})()');
  await wait('[...document.querySelectorAll("[data-unit=activity] .nodeName")].every(n=>n.textContent==="Activity revised")','live Unit rename shared by both frames');
@@ -97,16 +115,19 @@ try{
  await textClick('.appDialog button','Create');
  await wait('!!document.querySelector(".auxFrame")','visual frame created');
  const group=await ev('document.querySelector(".auxFrame").dataset.frame');
- await selectFrame(ref);await textClick('#inspector button','Layout');
- await ev('(()=>{const e=[...document.querySelectorAll("#inspector label")].find(l=>l.textContent.startsWith("View parent")).querySelector("select");e.value='+JSON.stringify(group)+';e.dispatchEvent(new Event("change",{bubbles:true}))})()');
+ assert.equal(await ev('document.querySelector(".auxFrame .frameQuick")'),null,"no virtual-frame-specific on-canvas actions");
+ await selectFrame(group);assert.equal(await ev('document.querySelector("#inspector input[type=text]").readOnly'),true,"frame name read-only outside Edit mode");
+ await click("#mode");await selectFrame(group);await ev('(()=>{const e=document.querySelector("#inspector input[type=text]");e.value="Example group";e.dispatchEvent(new Event("change",{bubbles:true}))})()');
+ await wait('document.querySelector(".auxFrame .nodeName").textContent==="Example group"','frame renamed in inspector');assert.equal(await ev('document.querySelector("#modelState").textContent'),"Editing");await click("#cancelEdit");
+ await selectFrame(ref);await textClick('#inspector button','Layout');assert.equal(await ev('document.querySelector("#inspector").textContent.includes("View parent")'),false);
+ await click("#fit");const groupTarget=await exposed(group),refSource=await exposed(ref);assert.ok(groupTarget&&refSource,"exposed grouping source and target");await drag(refSource,groupTarget,2);
+ await wait('document.querySelector("[data-frame="+JSON.stringify('+JSON.stringify(ref)+')+"]").dataset.parentFrame==='+JSON.stringify(group),'Ctrl drag into virtual frame');
  await click('#saveLayout');await until(()=>layoutStored().frames[ref]?.parentFrameId===group,'reference independently grouped');
  assert.equal(store.get('model.json').etag,modelVersion,'all frame edits are Layout-only');
 
  // Route a relation endpoint to the reference without changing its underlying Unit.
- await ev('document.querySelector(".edgeLine[data-relation=r8]").nextSibling.dispatchEvent(new MouseEvent("click",{bubbles:true}))');
+ await ev('[...document.querySelectorAll(".edgeLine[data-relation=r8]")].find(e=>e.dataset.fromFrame==="primary:activity").nextSibling.dispatchEvent(new MouseEvent("click",{bubbles:true}))');
  await wait('document.querySelectorAll("circle.edgeControl").length===2','relation endpoint controls');
- const center=selector=>ev('(()=>{const r=document.querySelector('+JSON.stringify(selector)+').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');
- const drag=async(a,b,modifiers=0)=>{await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:a.x,y:a.y,modifiers});await cmd("Input.dispatchMouseEvent",{type:"mousePressed",x:a.x,y:a.y,button:"left",buttons:1,clickCount:1,modifiers});for(let i=1;i<=6;i++)await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:a.x+(b.x-a.x)*i/6,y:a.y+(b.y-a.y)*i/6,button:"left",buttons:1,modifiers});await cmd("Input.dispatchMouseEvent",{type:"mouseReleased",x:b.x,y:b.y,button:"left",buttons:0,clickCount:1,modifiers})};
  await drag(await center("circle.edgeControl"),await center('[data-frame="'+ref+'"] .nodeName'));
  await click("#saveLayout");await until(()=>layoutStored().edges.r8?.fromFrameId===ref,'endpoint rebound to reference');
  assert.equal(store.get('model.json').etag,modelVersion,'rebind same Unit is Layout-only');
@@ -123,7 +144,8 @@ try{
  await selectFrame('primary:activity');await textClick('#inspector button','Unit');
  assert.equal(await ev('[...document.querySelectorAll("#inspector label")].find(l=>l.textContent.startsWith("Unit parent")).querySelector("select").value'),"product");
  await textClick('#inspector button','Layout');
- assert.equal(await ev('[...document.querySelectorAll("#inspector label")].find(l=>l.textContent.startsWith("View parent")).querySelector("select").value'),group);
+ assert.equal(await ev('[...document.querySelectorAll(".node")].find(e=>e.dataset.frame==="primary:activity").dataset.parentFrame'),group);
+ assert.equal(await ev('document.querySelector("#inspector").textContent.includes("View parent")'),false);
  await click('#undoLayout');await selectFrame('primary:activity');
  const dragSource=await center('[data-frame="primary:activity"] .nodeName'),dragTarget=await center('[data-frame="primary:goal"] .nodeName');
  const hits=point=>ev('document.elementsFromPoint('+point.x+','+point.y+').map(e=>({tag:e.tagName,frame:e.closest("[data-frame]")?.dataset.frame,cls:e.className?.baseVal??e.className})).slice(0,6)');

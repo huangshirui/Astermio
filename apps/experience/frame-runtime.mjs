@@ -3,7 +3,7 @@ import { createFrameDomain } from "./frame-domain.mjs";
 
 // Flat editing keys allow per-frame history patches; persisted Layout is canonical.
 export function createFrameRuntime(domain){
-  const {primaryId,emptyLayout,validateLayout,projectFrames}=domain;
+  const {primaryId,emptyLayout,validateLayout,projectFrames,projectRelationEdges}=domain;
   const edgeKey=id=>":edge:"+id;
   function unpack(layout){
     if(layout.formatVersion!==3)throw Error("Layout migration required before editing");
@@ -25,6 +25,7 @@ export function createFrameRuntime(domain){
     for(const [key,e] of Object.entries(data)){
       if(!key.startsWith(":edge:")||!e)continue;const n={...e};let changed=false;
       for(const [k,anchor] of [["fromFrameId","source"],["toFrameId","target"]])if(removed.has(e[k])){delete n[k];delete n[anchor];changed=true}
+      if(e.routes){const routes=Object.fromEntries(Object.entries(e.routes).filter(([,r])=>!removed.has(r.fromFrameId)&&!removed.has(r.toFrameId)));if(Object.keys(routes).length!==Object.keys(e.routes).length){n.routes=routes;changed=true}}
       if(changed)next[key]=n;
     }
     return next;
@@ -45,6 +46,7 @@ export function createFrameRuntime(domain){
       const copy={...e};
       for(const [k,u,a] of [["fromFrameId",r.from,"source"],["toFrameId",r.to,"target"]])
         if(copy[k]!=null&&frameUnit(copy[k])!==u){delete copy[k];delete copy[a];}
+      if(copy.routes)copy.routes=Object.fromEntries(Object.entries(copy.routes).filter(([,route])=>frameUnit(route.fromFrameId)===r.from&&frameUnit(route.toFrameId)===r.to));
       layout.edges[id]=copy;
     }
     validateLayout(layout,model);return layout;
@@ -56,11 +58,16 @@ export function createFrameRuntime(domain){
       name:f.unit?.name??f.title,type:f.unit?.type??"Group",
       properties:f.unit?.properties??{},frameKind:f.kind,derivedFrom:f.derivedFrom
     }));
-    return {units,parents:projected.parents,relations:projected.edges.map(e=>({...e.relation,unitFrom:e.relation.from,unitTo:e.relation.to,from:e.fromFrameId,to:e.toFrameId}))};
+    return {units,parents:projected.parents,semanticRelations:projected.relations,relations:projected.edges.map(edgeOccurrence)};
+  }
+  function edgeOccurrence(e){return {...e.relation,unitFrom:e.relation.from,unitTo:e.relation.to,from:e.fromFrameId,to:e.toFrameId,instanceKey:e.instanceKey,route:{source:e.source,target:e.target,label:e.label}}}
+  function relationInstances(p,visible,data,distance){
+    const layouts=Object.fromEntries(p.semanticRelations.map(r=>[r.id,data[edgeKey(r.id)]||{}]));
+    return projectRelationEdges(p.semanticRelations,p.units,p.parents,layouts,visible,distance).map(edgeOccurrence);
   }
   function frameRecord(frame,old={},patch={}){
     return {...old,kind:frame.frameKind,unitId:frame.unitId,...(frame.derivedFrom?{derivedFrom:frame.derivedFrom}:{}),...(frame.frameKind==="visual"?{title:frame.name}:{}),...patch};
   }
-  return {unpack,pack,projection,frameRecord,edgeKey,removeFrames};
+  return {unpack,pack,projection,relationInstances,frameRecord,edgeKey,removeFrames};
 }
 export const runtime=createFrameRuntime(createFrameDomain());

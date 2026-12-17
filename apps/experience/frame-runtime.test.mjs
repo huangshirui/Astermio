@@ -24,6 +24,25 @@ test("removing parent frames preserves absolute position and leaves Unit data",(
  const removed=runtime.removeFrames(data,["primary:a","primary:b"],true);assert.equal(removed["primary:a"].hidden,true);assert.equal(removed["primary:b"].hidden,true);assert.equal(removed["ref:b"].parentFrameId,null);assert.equal(removed["ref:b"].x,150);assert.equal(removed["ref:b"].y,290);assert.deepEqual(removed["primary:c"],data["primary:c"]);assert.equal(runtime.projection(model,model.views[0],"",removed).units.filter(f=>f.unitId==="b").length,1);
  const next={...model,units:model.units.filter(u=>u.id!=="a").map(u=>({...u,parentId:null}))};const packed=runtime.pack(data,next);assert.equal(packed.frames["primary:b"].x,130);assert.equal(packed.frames["primary:b"].y,240);assert.equal(packed.frames["primary:b"].parentFrameId,null);
 });
+test("Relation occurrence projection follows visibility and matches the local containing occurrence",()=>{
+ const x=structuredClone(model);x.units.find(u=>u.id==="c").parentId="a";
+ const data={"ref:a":{kind:"reference",unitId:"a",parentFrameId:null}};
+ const p=runtime.projection(x,x.views[0],"",data),b=p.units.find(u=>u.unitId==="b"&&p.parents.get(u.id)==="ref:a"),c=p.units.find(u=>u.unitId==="c"&&p.parents.get(u.id)==="ref:a");
+ assert.ok(b&&c);const all=new Set(p.units.map(u=>u.id));
+ const edges=runtime.relationInstances(p,all,data);assert.equal(edges.length,2);assert.ok(edges.some(e=>e.from===b.id&&e.to===c.id));
+ const visible=new Set(["ref:a",b.id,c.id]);assert.deepEqual(runtime.relationInstances(p,visible,data).map(e=>[e.from,e.to]),[[b.id,c.id]]);
+ assert.equal(runtime.relationInstances(p,new Set(["primary:a","primary:b","primary:c"]),data).length,1);
+ // A Relation anchored explicitly to one occurrence does not suppress a second occurrence.
+ const extra={"ref:b":{kind:"reference",unitId:"b",parentFrameId:null},":edge:r":{fromFrameId:"ref:b",toFrameId:"primary:c"}};
+ const q=runtime.projection(model,model.views[0],"",extra);
+ assert.deepEqual(runtime.relationInstances(q,new Set(q.units.map(u=>u.id)),extra).map(e=>e.from),["ref:b","primary:b"]);assert.equal(model.relations.length,1);
+});
+test("independent route geometry survives round trip and is pruned with deleted occurrences",()=>{
+ const pair=JSON.stringify(["ref:b","primary:c"]),data={"ref:b":{kind:"reference",unitId:"b",parentFrameId:null},":edge:r":{routes:{[pair]:{fromFrameId:"ref:b",toFrameId:"primary:c",label:{x:8,y:12}}}}};
+ const layout=runtime.pack(data,model);assert.deepEqual(runtime.unpack(layout),data);const p=runtime.projection(model,model.views[0],"",data),edges=runtime.relationInstances(p,new Set(p.units.map(u=>u.id)),data);
+ assert.deepEqual(edges.find(e=>e.from==="ref:b").route.label,{x:8,y:12});assert.equal(edges.find(e=>e.from==="primary:b").route.label,undefined);
+ assert.deepEqual(runtime.pack(runtime.removeFrames(data,["ref:b"],true),model).edges.r.routes,{});
+});
 function memory(initial={}){
  const store=new Map(Object.entries(initial).map(([k,v])=>[k,{etag:crypto.randomUUID(),body:JSON.stringify(v)}]));let writes=0;
  const env={DATA:{async get(k){const o=store.get(k);return o?{etag:o.etag,json:async()=>JSON.parse(o.body)}:null},async put(k,body,{onlyIf}={}){const prev=store.get(k);if(onlyIf?.etagMatches&&onlyIf.etagMatches!==prev?.etag||onlyIf?.etagDoesNotMatch==="*"&&prev)return null;writes++;const next={etag:crypto.randomUUID(),body};store.set(k,next);return {etag:next.etag}}}};

@@ -147,10 +147,15 @@ function validateLayout(layout,model){
   assertParents(frames,f=>f.parentFrameId??null,"visual");
   for(const [id,e] of Object.entries(layout.edges)){
     const r=relations.get(id);if(!r||!object(e))fail("Unknown edge Relation: "+id);
-    for(const [k,unitId] of [["fromFrameId",r.from],["toFrameId",r.to]])
-      if(e[k]!=null&&frames.get(e[k])?.unitId!==unitId)fail("Wrong edge Frame endpoint: "+id);
-    for(const k of ["source","target"])if(e[k]!=null&&(!Number.isInteger(e[k].side)||e[k].side<0||e[k].side>3||!Number.isFinite(e[k].offset)||e[k].offset<0||e[k].offset>1))fail("Invalid anchor: "+id);
-    if(e.label!=null&&(!Number.isFinite(e.label.x)||!Number.isFinite(e.label.y)))fail("Invalid edge label: "+id);
+    function checkRoute(route){
+      if(!object(route))fail("Invalid edge route: "+id);
+      for(const [k,unitId] of [["fromFrameId",r.from],["toFrameId",r.to]])
+        if(route[k]!=null&&frames.get(route[k])?.unitId!==unitId)fail("Wrong edge Frame endpoint: "+id);
+      for(const k of ["source","target"])if(route[k]!=null&&(!Number.isInteger(route[k].side)||route[k].side<0||route[k].side>3||!Number.isFinite(route[k].offset)||route[k].offset<0||route[k].offset>1))fail("Invalid anchor: "+id);
+      if(route.label!=null&&(!Number.isFinite(route.label.x)||!Number.isFinite(route.label.y)))fail("Invalid edge label: "+id);
+    }
+    checkRoute(e);
+    if(e.routes!==undefined){if(!object(e.routes))fail("Invalid edge routes: "+id);for(const [key,route] of Object.entries(e.routes)){checkRoute(route);if(!route.fromFrameId||!route.toFrameId||key!==routeKey(route.fromFrameId,route.toFrameId))fail("Invalid edge route key: "+id)}}
   }
   return true;
 }
@@ -238,18 +243,40 @@ function projectFrames(m,v,scope,layout){
   }
   for(const [id,parent] of parents)if(!nodes.has(parent))parents.delete(id);
   assertParents(nodes,f=>parents.get(f.id)??null,"projected visual");
-  const byUnit=new Map();for(const f of nodes.values())if(f.unitId){if(!byUnit.has(f.unitId))byUnit.set(f.unitId,[]);byUnit.get(f.unitId).push(f.id)}
-  const edges=[];
-  for(const r of p.relations){
-    const e=layout.edges[r.id]||{};
-    const choose=(id,wanted)=>wanted&&nodes.get(wanted)?.unitId===id?wanted:byUnit.get(id)?.[0];
-    const from=choose(r.from,e.fromFrameId),to=choose(r.to,e.toFrameId);
-    if(from&&to)edges.push({...e,relation:r,relationId:r.id,fromFrameId:from,toFrameId:to});
+  const frames=[...nodes.values()];
+  return {frames,parents,relations:p.relations,edges:projectRelationEdges(p.relations,frames,parents,layout.edges)};
+}
+// Relations belong to Units, not their display occurrences. Cover every visible
+// endpoint, preferring the same container and avoiding a Cartesian product.
+function routeKey(from,to){return JSON.stringify([from,to])}
+function projectRelationEdges(relations,frames,parents,layouts={},visible=null,distance=null){
+  const byUnit=new Map(),paths=new Map(),edges=[];
+  for(const f of frames){if(!f.unitId||visible&&!visible.has(f.id))continue;if(!byUnit.has(f.unitId))byUnit.set(f.unitId,[]);byUnit.get(f.unitId).push(f.id)}
+  function path(id){if(!paths.has(id)){const p=[];for(let x=id;x;x=parents.get(x))p.unshift(x);paths.set(id,p)}return paths.get(id)}
+  function nearest(id,options){
+    let best=null,depth=-1,dist=Infinity;
+    for(const other of options){const a=path(id),b=path(other);let shared=0;while(shared<a.length&&shared<b.length&&a[shared]===b[shared])shared++;
+      const d=distance?distance(id,other):a.length+b.length-2*shared;
+      if(shared>depth||shared===depth&&d<dist){best=other;depth=shared;dist=d}
+    }return best;
   }
-  return {frames:[...nodes.values()],parents,edges};
+  for(const r of relations){
+    const froms=byUnit.get(r.from)||[],tos=byUnit.get(r.to)||[];if(!froms.length||!tos.length)continue;
+    const e=layouts[r.id]||{},pairs=new Set(),usedFrom=new Set(),usedTo=new Set();
+    function add(from,to){if(!from||!to)return;const key=routeKey(from,to);if(pairs.has(key))return;pairs.add(key);usedFrom.add(from);usedTo.add(to);
+      const legacy=(!e.fromFrameId||e.fromFrameId===from)&&(!e.toFrameId||e.toFrameId===to);
+      const cfg=e.routes?.[key]||(legacy?e:{});
+      edges.push({relation:r,relationId:r.id,fromFrameId:from,toFrameId:to,instanceKey:key,source:cfg.source,target:cfg.target,label:cfg.label});
+    }
+    const from=froms.includes(e.fromFrameId)?e.fromFrameId:null,to=tos.includes(e.toFrameId)?e.toFrameId:null;
+    if(from&&to)add(from,to);else if(from)add(from,nearest(from,tos));else if(to)add(nearest(to,froms),to);
+    for(const f of froms)if(!usedFrom.has(f))add(f,nearest(f,tos));
+    for(const t of tos)if(!usedTo.has(t))add(nearest(t,froms),t);
+  }
+  return edges;
 }
 
 
-return {FORMAT,validateModel,auditModel,migrateModel,semanticDescendants,projectScope,primaryId,childFrameId,emptyLayout,validateLayout,migrateLayout,projectFrames};
+return {FORMAT,validateModel,auditModel,migrateModel,semanticDescendants,projectScope,primaryId,childFrameId,emptyLayout,validateLayout,migrateLayout,projectFrames,projectRelationEdges,routeKey};
 }
-export const {FORMAT,validateModel,auditModel,migrateModel,semanticDescendants,projectScope,primaryId,childFrameId,emptyLayout,validateLayout,migrateLayout,projectFrames}=createFrameDomain();
+export const {FORMAT,validateModel,auditModel,migrateModel,semanticDescendants,projectScope,primaryId,childFrameId,emptyLayout,validateLayout,migrateLayout,projectFrames,projectRelationEdges,routeKey}=createFrameDomain();
