@@ -34,16 +34,19 @@ function validateModel(m){
   if(!views.size) fail("At least one View required");
   for(const u of units.values()){
     if(!idOk(u.name)||!idOk(u.type)||!object(u.properties)||Object.values(u.properties).some(v=>typeof v!=="string")) fail("Invalid Unit: "+u.id);
+    if(u.notes!==undefined&&typeof u.notes!=="string")fail("Invalid Unit notes: "+u.id);
+    if(u.defaultColor!==undefined&&!/^#[0-9a-f]{6}$/i.test(u.defaultColor))fail("Invalid Unit default color: "+u.id);
     if(u.parentId!==null&&!idOk(u.parentId)) fail("Invalid parentId: "+u.id);
     for(const [key,def] of Object.entries(schemas.get(u.type)?.fields||{}))
       if(def.required&&!own(u.properties,key)) fail("Required property: "+u.id+" / "+key);
   }
   assertParents(units,u=>u.parentId,"composition");
-  for(const r of rels.values()) if(!units.has(r.from)||!units.has(r.to)||!idOk(r.type)||!object(r.properties)||Object.values(r.properties).some(v=>typeof v!=="string")) fail("Invalid Relation: "+r.id);
-  for(const s of schemas.values()) if(!object(s.fields)||Object.values(s.fields).some(f=>!object(f)||f.type!=="Text")) fail("Invalid Schema: "+s.id);
+  const triples=new Set();
+  for(const r of rels.values()){if(!units.has(r.from)||!units.has(r.to)||!idOk(r.type)||!object(r.properties)||Object.values(r.properties).some(v=>typeof v!=="string")) fail("Invalid Relation: "+r.id);const triple=JSON.stringify([r.from,r.to,r.type]);if(triples.has(triple))fail("Duplicate Relation: "+r.from+" → "+r.to+" · "+r.type);triples.add(triple)}
+  for(const s of schemas.values()) if(!object(s.fields)||Object.values(s.fields).some(f=>!object(f)||f.type!=="Text")||s.defaultColor!==undefined&&!/^#[0-9a-f]{6}$/i.test(s.defaultColor)) fail("Invalid Type: "+s.id);
   for(const v of views.values()){
     if(!idOk(v.name)||typeof v.relatedOnly!=="boolean") fail("Invalid View: "+v.id);
-    for(const k of ["unitHierarchy","relationNone"])if(v[k]!==undefined&&typeof v[k]!=="boolean")fail("Invalid View "+k);
+    for(const k of ["unitHierarchy","relationNone","showRelationLabels"])if(v[k]!==undefined&&typeof v[k]!=="boolean")fail("Invalid View "+k);
     for(const k of ["types","relations","hierarchy","displayFields","includeUnits"])
       if((["types","relations"].includes(k)||v[k]!==undefined)&&(!Array.isArray(v[k])||v[k].some(x=>!idOk(x)))) fail("Invalid View "+k);
     if(v.includeUnits?.some(id=>!units.has(id))) fail("Unknown View inclusion: "+v.id);
@@ -202,14 +205,17 @@ function projectFrames(m,v,scope,layout){
   for(const f of nodes.values()){
     let par=f.parentFrameId;
     if(par===undefined&&f.kind==="primary"&&v.unitHierarchy!==false&&f.unit.parentId&&nodes.has(primaryId(f.unit.parentId)))par=primaryId(f.unit.parentId);
-    if(par===undefined&&f.kind==="primary"){
-      const candidates=[...new Set(p.relations.filter(r=>r.to===f.unitId&&(v.hierarchy||[]).includes(r.type)).map(r=>primaryId(r.from)).filter(id=>nodes.has(id)))];
-      if(candidates.length===1)par=candidates[0];
-    }
     if(par&&nodes.has(par))parents.set(f.id,par);
   }
-  // Implicit composition plus explicit layout overrides may create cycles.
+  // Explicit layout and semantic-parent cycles are invalid; optional relation hierarchy is best-effort.
   assertParents(nodes,f=>parents.get(f.id)??null,"projected visual");
+  for(const f of nodes.values()){
+    if(f.kind!=="primary"||f.parentFrameId!==undefined||parents.has(f.id))continue;
+    const candidates=[...new Set(p.relations.filter(r=>r.to===f.unitId&&r.from!==r.to&&(v.hierarchy||[]).includes(r.type)).map(r=>primaryId(r.from)).filter(id=>nodes.has(id)))];
+    if(candidates.length!==1)continue;
+    let cursor=candidates[0],cycle=false;while(cursor){if(cursor===f.id){cycle=true;break}cursor=parents.get(cursor)}
+    if(!cycle)parents.set(f.id,candidates[0]);
+  }
   const edges=[];
   for(const r of p.relations){
     const e=layout.edges[r.id]||{};
