@@ -222,3 +222,8 @@ Revision 19 / Layout 19
 - AI 开始或结束 Work Session。
 
 使用 Event（事件）、Snapshot（快照）、Timeline（时间线）保存历史。
+
+
+### Experience 布局交互
+
+首次显示 Frame 时固化自动计算的坐标。删除展示 Frame 时，保留其余 Frame 的坐标；存续的子框传递被移除父框的相对偏移量，保持绝对位置。Restore Layout 恢复已保存布局并清空该 Layout 的 Undo / Redo，不改变 Model 历史。

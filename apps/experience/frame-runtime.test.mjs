@@ -19,6 +19,11 @@ test("canonical editing map round-trips and maintains distinct visual endpoints"
 test("projection rejects a combined semantic and visual cycle",()=>{
  assert.throws(()=>runtime.projection(model,model.views[0],"",{"primary:a":{kind:"primary",unitId:"a",parentFrameId:"primary:b"}}),/cycle/);
 });
+test("removing parent frames preserves absolute position and leaves Unit data",()=>{
+ const data={"primary:a":{kind:"primary",unitId:"a",x:100,y:200,parentFrameId:null},"primary:b":{kind:"primary",unitId:"b",x:30,y:40,parentFrameId:"primary:a"},"ref:b":{kind:"reference",unitId:"b",x:20,y:50,parentFrameId:"primary:b"},"primary:c":{kind:"primary",unitId:"c",x:900,y:500,parentFrameId:null},":edge:r":{fromFrameId:"ref:b",toFrameId:"primary:c"}};
+ const removed=runtime.removeFrames(data,["primary:a","primary:b"],true);assert.equal(removed["primary:a"].hidden,true);assert.equal(removed["primary:b"].hidden,true);assert.equal(removed["ref:b"].parentFrameId,null);assert.equal(removed["ref:b"].x,150);assert.equal(removed["ref:b"].y,290);assert.deepEqual(removed["primary:c"],data["primary:c"]);assert.equal(runtime.projection(model,model.views[0],"",removed).units.filter(f=>f.unitId==="b").length,1);
+ const next={...model,units:model.units.filter(u=>u.id!=="a").map(u=>({...u,parentId:null}))};const packed=runtime.pack(data,next);assert.equal(packed.frames["primary:b"].x,130);assert.equal(packed.frames["primary:b"].y,240);assert.equal(packed.frames["primary:b"].parentFrameId,null);
+});
 function memory(initial={}){
  const store=new Map(Object.entries(initial).map(([k,v])=>[k,{etag:crypto.randomUUID(),body:JSON.stringify(v)}]));let writes=0;
  const env={DATA:{async get(k){const o=store.get(k);return o?{etag:o.etag,json:async()=>JSON.parse(o.body)}:null},async put(k,body,{onlyIf}={}){const prev=store.get(k);if(onlyIf?.etagMatches&&onlyIf.etagMatches!==prev?.etag||onlyIf?.etagDoesNotMatch==="*"&&prev)return null;writes++;const next={etag:crypto.randomUUID(),body};store.set(k,next);return {etag:next.etag}}}};
@@ -45,5 +50,5 @@ test("legacy storage refuses to mutate or silently migrate",async()=>{
  assert.equal((await request(env,mp)).status,409);assert.equal((await request(env,lp)).status,409);assert.equal((await request(env,mp,{model,version:null})).status,409);assert.equal(writes(),0);
 });
 test("Worker HTML includes executable shared domain and runtime",async()=>{
- const res=await worker.fetch(new Request(origin+"/"),{});const html=await res.text();const script=html.split("<script>")[1].split("</script>")[0];assert.doesNotThrow(()=>new Function(script));const prefix=script.slice(0,script.indexOf("function validate(m)"));const api=new Function(prefix+";return {validateModel,pack,unpack,projection}")();assert.equal(api.validateModel(model),true);assert.deepEqual(api.pack(api.unpack(emptyLayout()),model),emptyLayout());
+ const res=await worker.fetch(new Request(origin+"/"),{});const html=await res.text();const script=html.split("<script>")[1].split("</script>")[0];assert.doesNotThrow(()=>new Function(script));const prefix=script.slice(0,script.indexOf("function validate(m)"));const api=new Function(prefix+";return {validateModel,pack,unpack,projection,removeFrames}")();assert.equal(api.validateModel(model),true);assert.deepEqual(api.pack(api.unpack(emptyLayout()),model),emptyLayout());
 });

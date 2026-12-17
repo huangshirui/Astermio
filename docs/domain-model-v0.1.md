@@ -40,7 +40,7 @@ parent: example-app
 - `id` 用于关联 Relationship、Layout、Runtime State、Work State 和外部事实源；
 - 展示名称（name）可以修改，但不应轻易改变稳定 ID。
 
-当前 Experience 的 Unit 可包含 `properties`（结构化文本属性）与可选的 `notes`（Markdown 正文）。复本 Frame 只引用 Unit ID，共享同一份属性与 Notes；不复制语义数据。
+当前 Experience 的 Unit 可包含 `properties`（结构化文本属性）与可选的 `notes`（Markdown 正文）。同一 Unit 可以在一个 View 中具有多个同等地位的展示 Frame，共享同一份属性与 Notes；不复制语义数据。Duplicate 和 Remove from View 仅修改 Layout，Delete Unit 才删除语义对象及全部展示。
 
 ## 4. 类型（Type）
 
