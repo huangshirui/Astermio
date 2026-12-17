@@ -85,7 +85,13 @@ try{
  assert.equal(store.get('model.json').etag,modelVersion,'rebind same Unit is Layout-only');
  // Ctrl dragging a primary to another Unit edits the semantic parent; undo restores composition.
  await click("#mode");
- await drag(await center('[data-frame="primary:activity"] .nodeName'),await center('[data-frame="primary:goal"] .nodeName'),2);
+ await click("#fit");
+ await selectFrame('primary:activity');
+ const dragSource=await center('[data-frame="primary:activity"] .nodeName'),dragTarget=await center('[data-frame="primary:goal"] .nodeName');
+ const hits=point=>ev('document.elementsFromPoint('+point.x+','+point.y+').map(e=>({tag:e.tagName,frame:e.closest("[data-frame]")?.dataset.frame,cls:e.className?.baseVal??e.className})).slice(0,6)');
+ console.log("Synthetic Ctrl drag hit test",dragSource,dragTarget,await hits(dragSource),await hits(dragTarget));
+ await drag(dragSource,dragTarget,2);
+ console.log("Synthetic Ctrl drag result",await ev('document.querySelector("#status").textContent'),await ev('document.querySelector("#modelState").textContent'));
  await wait('document.querySelector("#modelState").textContent.includes("Unsaved")','Ctrl drag structural change');
  await selectFrame('primary:activity');
  assert.match(await ev('document.querySelector("#inspector").textContent'),/Unit parent/);

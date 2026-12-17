@@ -43,6 +43,7 @@ function validateModel(m){
   for(const s of schemas.values()) if(!object(s.fields)||Object.values(s.fields).some(f=>!object(f)||f.type!=="Text")) fail("Invalid Schema: "+s.id);
   for(const v of views.values()){
     if(!idOk(v.name)||typeof v.relatedOnly!=="boolean") fail("Invalid View: "+v.id);
+    for(const k of ["unitHierarchy","relationNone"])if(v[k]!==undefined&&typeof v[k]!=="boolean")fail("Invalid View "+k);
     for(const k of ["types","relations","hierarchy","displayFields","includeUnits"])
       if((["types","relations"].includes(k)||v[k]!==undefined)&&(!Array.isArray(v[k])||v[k].some(x=>!idOk(x)))) fail("Invalid View "+k);
     if(v.includeUnits?.some(id=>!units.has(id))) fail("Unknown View inclusion: "+v.id);
@@ -80,6 +81,7 @@ function migrateModel(raw,decisions={}){
     child.parentId=r.from;converted.push(clone(r));return false;
   });
   for(const s of m.schemas)for(const f of Object.values(s.fields))f.type="Text";
+  const remainingContains=m.relations.some(r=>r.type==="contains");
   for(const v of m.views){
     // Scope-specific rules from v2 may conflict with the now-agreed single View filter.
     // Return them for explicit review; never activate them implicitly.
@@ -89,6 +91,14 @@ function migrateModel(raw,decisions={}){
     };
     extract(v,"");for(const [scope,sv] of Object.entries(v.scopeViews||{}))extract(sv,scope);
     delete v.frames;delete v.hiddenFrames;delete v.edgeFrames;delete v.scopeViews;
+    // Preserve the legacy View presentation when semantic containment moves out of Relation.
+    const hierarchy=v.hierarchy??(v.id==="fields"?["defines_field"]:v.id==="all"?["contains"]:[]);
+    v.unitHierarchy=v.unitHierarchy??((raw.formatVersion??1)===2||hierarchy.includes("contains"));
+    v.hierarchy=remainingContains?hierarchy:hierarchy.filter(t=>t!=="contains");
+    if(converted.length&&!remainingContains&&v.relations.includes("contains")){
+      v.relations=v.relations.filter(t=>t!=="contains");
+      if(!v.relations.length)v.relationNone=true;
+    }
   }
   validateModel(m);return {model:m,converted,legacyPresentations};
 }
