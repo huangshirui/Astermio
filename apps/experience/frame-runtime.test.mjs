@@ -43,6 +43,31 @@ test("independent route geometry survives round trip and is pruned with deleted 
  assert.deepEqual(edges.find(e=>e.from==="ref:b").route.label,{x:8,y:12});assert.equal(edges.find(e=>e.from==="primary:b").route.label,undefined);
  assert.deepEqual(runtime.pack(runtime.removeFrames(data,["ref:b"],true),model).edges.r.routes,{});
 });
+test("removing a Unit occurrence hides its nested subtree without exposing implicit children",()=>{
+ const x=structuredClone(model);x.units.find(u=>u.id==="c").parentId="b";
+ const data={"primary:a":{kind:"primary",unitId:"a",x:10,y:20,collapsed:true},"primary:b":{kind:"primary",unitId:"b",parentFrameId:"primary:a",x:25,y:40},"ref:a":{kind:"reference",unitId:"a",parentFrameId:null},"independent:b":{kind:"reference",unitId:"b",parentFrameId:null}};
+ const before=runtime.projection(x,x.views[0],"",data);
+ const next=runtime.removeOccurrences(x,x.views[0],"",data,["primary:a"]);
+ const p=runtime.projection(x,x.views[0],"",next);
+ assert.equal(next["primary:a"].hidden,true);assert.deepEqual(next["primary:b"],data["primary:b"]);
+ assert.ok(!p.units.some(f=>f.id==="primary:a"||f.id==="primary:b"||f.id==="primary:c"));
+ assert.ok(p.units.some(f=>f.id==="independent:b")&&p.units.some(f=>f.id==="ref:a"));
+ assert.ok(p.units.some(f=>f.unitId==="b"&&p.parents.get(f.id)==="ref:a"));
+ const revealed=runtime.revealOccurrence(x,x.views[0],"",next,"b");assert.ok(revealed&&!revealed.hidden&&revealed.parentFrameId===null);assert.equal(x.units.find(u=>u.id==="b").parentId,"a");
+ const both=runtime.removeOccurrences(x,x.views[0],"",next,["ref:a"]);
+ const q=runtime.projection(x,x.views[0],"",both);
+ assert.ok(!q.units.some(f=>f.id.startsWith("child:ref%3Aa")));
+ assert.ok(q.units.some(f=>f.id==="independent:b"));
+ const restored={...next,"primary:a":{...next["primary:a"],hidden:false}};
+ assert.deepEqual(runtime.projection(x,x.views[0],"",restored).units.map(f=>f.id),before.units.map(f=>f.id));
+});
+test("permanent Unit deletion hides nested displays in active view but preserves independent child and model",()=>{
+ const data={"primary:a":{kind:"primary",unitId:"a",x:100,y:100},"ref:b":{kind:"reference",unitId:"b",parentFrameId:null,x:300,y:200}};
+ const next=runtime.prepareUnitDeletion(model,model.views[0],"",data,new Set(["a"]));
+ const after={...model,units:model.units.filter(u=>u.id!=="a").map(u=>({...u,parentId:null}))};
+ const p=runtime.projection(after,after.views[0],"",next);assert.ok(!p.units.some(f=>f.id==="primary:b"));assert.ok(p.units.some(f=>f.id==="ref:b"));
+ assert.ok(after.units.some(u=>u.id==="b"));
+});
 function memory(initial={}){
  const store=new Map(Object.entries(initial).map(([k,v])=>[k,{etag:crypto.randomUUID(),body:JSON.stringify(v)}]));let writes=0;
  const env={DATA:{async get(k){const o=store.get(k);return o?{etag:o.etag,json:async()=>JSON.parse(o.body)}:null},async put(k,body,{onlyIf}={}){const prev=store.get(k);if(onlyIf?.etagMatches&&onlyIf.etagMatches!==prev?.etag||onlyIf?.etagDoesNotMatch==="*"&&prev)return null;writes++;const next={etag:crypto.randomUUID(),body};store.set(k,next);return {etag:next.etag}}}};

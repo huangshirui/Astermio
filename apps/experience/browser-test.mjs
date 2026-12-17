@@ -39,12 +39,35 @@ try{
  const exposed=frame=>ev(`(()=>{const n=document.querySelector('[data-frame='+JSON.stringify(${JSON.stringify(frame)})+']'),r=n.getBoundingClientRect();for(let y=Math.max(r.top+6,120);y<Math.min(r.bottom-6,innerHeight-45);y+=8)for(let x=Math.max(r.left+6,5);x<Math.min(r.right-6,innerWidth-5);x+=8){const e=document.elementFromPoint(x,y);if(e?.closest('[data-frame]')===n&&!e.closest('button,.resize'))return {x,y}}return null})()`);
 
  assert.equal(await ev('document.querySelector("#saveLayout").disabled'),true,"generated initial layout is not an unsaved user change");
+ // Removing a collapsed Unit occurrence must not promote children into the active View.
+ await click('#mode');await selectFrame('primary:product');await textClick('#inspector button','Layout');await textClick('#inspector button','Remove from View');await textClick('.appDialog button','Remove');
+ await wait('!document.querySelector("[data-unit=product]")','collapsed parent removed from View');
+ assert.equal(await ev('document.querySelectorAll("[data-unit=activity],[data-unit=goal],[data-unit=note],[data-unit=calendarevent]").length'),0,"collapsed descendants remain hidden");
+ assert.equal(await ev('document.querySelector("#modelState").textContent'),"Editing");
+ await click('#undoLayout');await wait('!!document.querySelector("[data-unit=product]")','undo subtree hide');
+ assert.equal(await ev('!!document.querySelector("[data-unit=activity]")'),false);
+ // Model deletion also keeps nested-only children from unexpectedly appearing here.
+ await selectFrame('primary:product');await textClick('#inspector button','Unit');await textClick('#inspector button','Delete Unit');await textClick('.appDialog button','Delete');
+ await wait('!document.querySelector("[data-unit=product]")','semantic parent deleted');
+ assert.equal(await ev('document.querySelectorAll("[data-unit=activity],[data-unit=goal],[data-unit=note],[data-unit=calendarevent]").length'),0);
+ await click('#undoModel');await wait('!!document.querySelector("[data-unit=product]")','undo model deletion');await click('#cancelEdit');
  await click('[data-unit=product] .nodeAction');
  await wait('!!document.querySelector("[data-unit=activity]")','expand product in viewing mode');
  assert.equal(store.has('layouts/all.json'),false);
  await click('#saveLayout');await until(()=>store.has('layouts/all.json'),'explicit layout save');
  assert.equal(layoutStored().frames['primary:product'].collapsed,false);
  assert.equal(store.has('model.json'),false);
+ // Shift-click multi-selection hides the inspector and moves the selected occurrences by one delta.
+ await click('#fit');await selectFrame('primary:activity');const shiftTarget=await exposed('primary:goal');assert.ok(shiftTarget);
+ await cmd("Input.dispatchMouseEvent",{type:"mousePressed",x:shiftTarget.x,y:shiftTarget.y,button:"left",buttons:1,clickCount:1,modifiers:8});await cmd("Input.dispatchMouseEvent",{type:"mouseReleased",x:shiftTarget.x,y:shiftTarget.y,button:"left",buttons:0,clickCount:1,modifiers:8});
+ await wait('document.querySelectorAll(".node.selected").length===2&&document.querySelector("#inspector").hidden','multi selection no arbitrary inspector');
+ const loc=id=>ev('(()=>{const n=document.querySelector("[data-frame="+JSON.stringify('+JSON.stringify(id)+')+"]"),r=n.getBoundingClientRect();return {x:r.x,y:r.y}})()');
+ const moveTogether=async(ids,source,dx,dy,mod=0)=>{const before=await Promise.all(ids.map(loc)),point=await exposed(source);assert.ok(point,"selected frame has exposed drag surface");await drag(point,{x:point.x+dx,y:point.y+dy},mod);const after=await Promise.all(ids.map(loc));for(let i=0;i<ids.length;i++){assert.ok(Math.abs(after[i].x-before[i].x-dx)<2,"same horizontal delta "+ids[i]);assert.ok(Math.abs(after[i].y-before[i].y-dy)<2,"same vertical delta "+ids[i])}assert.equal(await ev('document.querySelector("#inspector").hidden'),true);await click("#undoLayout");const restored=await Promise.all(ids.map(loc));for(let i=0;i<ids.length;i++){assert.ok(Math.abs(restored[i].x-before[i].x)<2);assert.ok(Math.abs(restored[i].y-before[i].y)<2)}};
+ await moveTogether(["primary:activity","primary:goal"],"primary:activity",40,25);
+ // Selecting a parent and child together must not move the child twice, even holding Shift.
+ await selectFrame('primary:product');await ev('document.querySelector("[data-unit=activity]").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",shiftKey:true,bubbles:true}))');
+ await wait('document.querySelectorAll(".node.selected").length===2&&document.querySelector("#inspector").hidden','parent and child multi-selected');
+ await moveTogether(["primary:product","primary:activity"],"primary:activity",38,22,8);
  // Every occurrence of a parent has its own expansion control and semantic children.
  await selectFrame('primary:product');await textClick('#inspector button','Layout');await textClick('#inspector button','Duplicate in View');
  await wait('document.querySelectorAll("[data-unit=product] .expander").length===2','both parent occurrences can expand');
@@ -60,6 +83,9 @@ try{
  await click('[data-frame="primary:product"] .expander');
  await click('[data-frame="'+productRef+'"] .expander');
  await wait('document.querySelectorAll("[data-unit=activity]").length===1','duplicate collapse does not collapse original');
+ await click('#mode');await selectFrame(productRef);await textClick('#inspector button','Layout');await textClick('#inspector button','Remove from View');await textClick('.appDialog button','Remove');
+ await wait('document.querySelectorAll("[data-unit=product]").length===1&&document.querySelectorAll("[data-unit=activity]").length===1','removing duplicate parent does not expose duplicate children');
+ await click('#undoLayout');await wait('document.querySelectorAll("[data-unit=product]").length===2','undo duplicate subtree hide');await click('#cancelEdit');
  await click('#restoreLayout');
  await wait('document.querySelectorAll("[data-unit=product]").length===1','restore removes test duplicate');assert.equal(await ev('document.querySelector("#saveLayout").disabled'),true);
  await selectFrame('primary:activity');

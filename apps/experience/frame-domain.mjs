@@ -194,15 +194,15 @@ function migrateLayout(raw,model,presentation=null){
   if(!issues.length)validateLayout(layout,model);
   return {layout,issues};
 }
-function projectFrames(m,v,scope,layout){
+function projectFrames(m,v,scope,layout,includeHidden=false){
   validateLayout(layout,m);
   const p=projectScope(m,v,scope),unitMap=new Map(p.units.map(u=>[u.id,u])),nodes=new Map();
   for(const u of p.units){
     const id=primaryId(u.id),f=layout.frames[id]||{};
-    if(!f.hidden)nodes.set(id,{...f,id,kind:"primary",unitId:u.id,unit:u});
+    nodes.set(id,{...f,id,kind:"primary",unitId:u.id,unit:u});
   }
   for(const [id,f] of Object.entries(layout.frames)){
-    if(f.hidden||f.kind==="primary"||f.derivedFrom&&f.parentFrameId===f.derivedFrom)continue;
+    if(f.kind==="primary"||f.derivedFrom&&f.parentFrameId===f.derivedFrom)continue;
     if(f.kind==="visual")nodes.set(id,{...f,id});
     else if(unitMap.has(f.unitId))nodes.set(id,{...f,id,unit:unitMap.get(f.unitId)});
   }
@@ -232,7 +232,7 @@ function projectFrames(m,v,scope,layout){
       for(const child of semanticChildren.get(parent.unitId)||[]){
         if(direct.get(parent.id)?.has(child.id))continue;
         const id=childFrameId(parent.id,child.id),stored=layout.frames[id];
-        if(stored?.hidden||stored&&stored.parentFrameId!==parent.id)continue;
+        if(stored&&stored.parentFrameId!==parent.id)continue;
         // A hidden default occurrence does not suppress children in other occurrences.
         if(parent.id===primaryId(parent.unitId)&&layout.frames[primaryId(child.id)]?.hidden&&!stored)continue;
         if(nodes.has(id))continue;
@@ -243,8 +243,12 @@ function projectFrames(m,v,scope,layout){
   }
   for(const [id,parent] of parents)if(!nodes.has(parent))parents.delete(id);
   assertParents(nodes,f=>parents.get(f.id)??null,"projected visual");
-  const frames=[...nodes.values()];
-  return {frames,parents,relations:p.relations,edges:projectRelationEdges(p.relations,frames,parents,layout.edges)};
+  // A removed Unit occurrence is a hidden subtree root, not a request to
+  // promote children. Keep the parent graph until visibility is resolved.
+  const hidden=new Map();
+  function isHidden(id){if(hidden.has(id))return hidden.get(id);const f=nodes.get(id),par=parents.get(id),value=!!f?.hidden||!!par&&isHidden(par);hidden.set(id,value);return value}
+  const frames=[...nodes.values()].filter(f=>includeHidden||!isHidden(f.id)),visibleParents=new Map([...parents].filter(([id])=>includeHidden||!isHidden(id)));
+  return {frames,parents:visibleParents,relations:p.relations,edges:projectRelationEdges(p.relations,frames,visibleParents,layout.edges)};
 }
 // Relations belong to Units, not their display occurrences. Cover every visible
 // endpoint, preferring the same container and avoiding a Cartesian product.
