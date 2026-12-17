@@ -114,6 +114,17 @@ try{
  await click("#mode");
  await click("#fit");
  await selectFrame('primary:activity');
+ // Drop onto an exposed point of the virtual frame, not an overlapping Unit.
+ const groupPoint=await ev(`(()=>{const n=document.querySelector('[data-frame='+JSON.stringify(${JSON.stringify(group)})+']'),r=n.getBoundingClientRect();for(let y=Math.max(r.top+6,120);y<Math.min(r.bottom-6,innerHeight-45);y+=8)for(let x=Math.max(r.left+6,5);x<Math.min(r.right-6,innerWidth-5);x+=8)if(document.elementFromPoint(x,y)?.closest('[data-frame]')===n)return {x,y};return null})()`);
+ assert.ok(groupPoint,"exposed virtual frame drop target");
+ await drag(await center('[data-frame="primary:activity"] .nodeName'),groupPoint,2);
+ await wait('document.querySelector("#status").textContent.includes("Visual parent updated")','Ctrl drop into virtual frame is Layout-only');
+ assert.equal(await ev('document.querySelector("#modelState").textContent'),"Editing");
+ await selectFrame('primary:activity');await textClick('#inspector button','Unit');
+ assert.equal(await ev('[...document.querySelectorAll("#inspector label")].find(l=>l.textContent.startsWith("Unit parent")).querySelector("select").value'),"product");
+ await textClick('#inspector button','Layout');
+ assert.equal(await ev('[...document.querySelectorAll("#inspector label")].find(l=>l.textContent.startsWith("View parent")).querySelector("select").value'),group);
+ await click('#undoLayout');await selectFrame('primary:activity');
  const dragSource=await center('[data-frame="primary:activity"] .nodeName'),dragTarget=await center('[data-frame="primary:goal"] .nodeName');
  const hits=point=>ev('document.elementsFromPoint('+point.x+','+point.y+').map(e=>({tag:e.tagName,frame:e.closest("[data-frame]")?.dataset.frame,cls:e.className?.baseVal??e.className})).slice(0,6)');
  console.log("Synthetic Ctrl drag hit test",dragSource,dragTarget,await hits(dragSource),await hits(dragTarget));
