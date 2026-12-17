@@ -157,6 +157,10 @@ try{
  assert.match(await ev('document.querySelector("#inspector").textContent'),/Unit parent/);
  assert.equal(await ev('[...document.querySelectorAll("#inspector label")].find(l=>l.textContent.startsWith("Unit parent")).querySelector("select").value'),"goal");
  await click("#undoModel");await wait('document.querySelector("#modelState").textContent==="Editing"','undo semantic parent');
+ await selectFrame(group);await textClick('#inspector button','Delete Frame');await wait('!!document.querySelector(".appDialog")','virtual frame deletion requires confirmation');
+ await textClick('.appDialog button','Cancel');assert.equal(await ev('!!document.querySelector(".auxFrame")'),true);
+ await textClick('#inspector button','Delete Frame');await textClick('.appDialog button','Delete');await wait('!document.querySelector(".auxFrame")','delete only virtual frame');assert.equal(await ev('document.querySelectorAll("[data-unit=activity]").length'),2);
+ await click('#undoLayout');await wait('!!document.querySelector(".auxFrame")','undo virtual frame deletion');
  await click("#cancelEdit");
  await click('[data-unit=product] .drill');
  await wait('document.querySelector("#crumbs").textContent.includes("Example Platform")','semantic drill');
@@ -169,8 +173,10 @@ try{
  await ev('(()=>{const e=document.querySelector("#inspector input");e.value="Example module";e.dispatchEvent(new Event("input",{bubbles:true}))})()');
  await click('#save');await until(()=>modelStored().units.some(u=>u.name==='Example module'),'save created unit');
  assert.equal(modelStored().units.find(u=>u.name==="Example module").parentId,"product");
- // Save layout separately before changing workspace.
- await click('#saveLayout');await wait('document.querySelector("#saveLayout").disabled','scope layout saved');
+ // The model write is asynchronous; model-bound geometry becomes savable only after completion.
+ await wait('!document.querySelector("#mode").hidden','model save finished');
+ if(!await ev('document.querySelector("#saveLayout").disabled'))await click('#saveLayout');
+ await wait('document.querySelector("#saveLayout").disabled','scope layout saved');
  await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await wait('innerWidth<=760','narrow viewport');
  await selectFrame('primary:activity');await wait('!document.querySelector("#inspector").hidden','mobile inspector');await textClick('#inspector button','Unit');await click('#inspector .notesEntry');await wait('!document.querySelector("#notesPanel").hidden','mobile full screen Notes');assert.equal(await ev('getComputedStyle(document.querySelector("#notesPanel")).position'),"fixed");await click('#notesPanel .notesHead button[aria-label="Close Notes"]');
