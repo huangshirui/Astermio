@@ -74,6 +74,24 @@ try{
  await ev('(()=>{const e=[...document.querySelectorAll("#inspector label")].find(l=>l.textContent.startsWith("View parent")).querySelector("select");e.value='+JSON.stringify(group)+';e.dispatchEvent(new Event("change",{bubbles:true}))})()');
  await click('#saveLayout');await until(()=>layoutStored().frames[ref]?.parentFrameId===group,'reference independently grouped');
  assert.equal(store.get('model.json').etag,modelVersion,'all frame edits are Layout-only');
+
+ // Route a relation endpoint to the reference without changing its underlying Unit.
+ await ev('document.querySelector(".edgeLine[data-relation=r8]").nextSibling.dispatchEvent(new MouseEvent("click",{bubbles:true}))');
+ await wait('document.querySelectorAll("circle.edgeControl").length===2','relation endpoint controls');
+ const center=selector=>ev('(()=>{const r=document.querySelector('+JSON.stringify(selector)+').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');
+ const drag=async(a,b,modifiers=0)=>{await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:a.x,y:a.y,modifiers});await cmd("Input.dispatchMouseEvent",{type:"mousePressed",x:a.x,y:a.y,button:"left",buttons:1,clickCount:1,modifiers});for(let i=1;i<=6;i++)await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:a.x+(b.x-a.x)*i/6,y:a.y+(b.y-a.y)*i/6,button:"left",buttons:1,modifiers});await cmd("Input.dispatchMouseEvent",{type:"mouseReleased",x:b.x,y:b.y,button:"left",buttons:0,clickCount:1,modifiers})};
+ await drag(await center("circle.edgeControl"),await center('[data-frame="'+ref+'"] .nodeName'));
+ await click("#saveLayout");await until(()=>layoutStored().edges.r8?.fromFrameId===ref,'endpoint rebound to reference');
+ assert.equal(store.get('model.json').etag,modelVersion,'rebind same Unit is Layout-only');
+ // Ctrl dragging a primary to another Unit edits the semantic parent; undo restores composition.
+ await click("#mode");
+ await drag(await center('[data-frame="primary:activity"] .nodeName'),await center('[data-frame="primary:goal"] .nodeName'),2);
+ await wait('document.querySelector("#modelState").textContent.includes("Unsaved")','Ctrl drag structural change');
+ await selectFrame('primary:activity');
+ assert.match(await ev('document.querySelector("#inspector").textContent'),/Unit parent/);
+ assert.equal(await ev('[...document.querySelectorAll("#inspector label")].find(l=>l.textContent.startsWith("Unit parent")).querySelector("select").value'),"goal");
+ await click("#undoModel");await wait('document.querySelector("#modelState").textContent==="Editing"','undo semantic parent');
+ await click("#cancelEdit");
  await click('[data-unit=product] .drill');
  await wait('document.querySelector("#crumbs").textContent.includes("Example Platform")','semantic drill');
  assert.equal(await ev('!!document.querySelector("[data-unit=title]")'),false);
