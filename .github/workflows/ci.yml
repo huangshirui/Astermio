@@ -59,11 +59,11 @@ jobs:
       - name: Validate Domain behavior
         run: npm run test:domain
 
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
       - name: Validate Online Experience V0.3
         run: npm run test:online
-
-      - name: Install web dependencies
-        run: npm install --ignore-scripts --no-audit --no-fund
 
       - name: Build Online Experience V0.3
         run: npm run build

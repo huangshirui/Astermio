@@ -9,3 +9,19 @@ The main UI uses English controls, while model data and saved View names retain 
 Storage remains independent R2 model and layout objects without synchronization. The legacy mixed model is split in a one-time migration, preserving existing IDs and user-created Example data. No business product data is modified, and the private real model never enters the public source repository.
 
 Run node apps/experience/test.mjs and node apps/experience/browser-test.mjs. Both use mock R2; Chromium exercises real DOM interactions and workspace switching.
+
+## Unit Notes — Markdown diagrams
+
+A Unit's Notes remain a plain Markdown document. Ordinary headings, paragraphs, lists,
+tables, and code blocks can appear before, between, and after any number of Mermaid
+fenced blocks. Preview and Split render each valid Mermaid block independently;
+invalid or unfinished blocks retain their source and an error message. A Mermaid diagram
+does not create Units, Relations, a View, or any Layout state.
+
+Mermaid is pinned in the root lockfile and its official browser bundle is served from the
+same origin, loaded on demand in strict mode. No external diagram service or CDN is used.
+Install dependencies with `npm ci --ignore-scripts` and run
+`npm run build:experience-assets` before deploying the Experience Worker (include the
+generated `apps/experience/dist/mermaid-asset.mjs` module). `npm run test:online` builds it
+automatically. The standalone local-storage Preview build (`npm run build:preview -- output.mjs`)
+includes the same Mermaid asset and requires no extra runtime bindings.

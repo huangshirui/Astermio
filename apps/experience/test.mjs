@@ -20,6 +20,7 @@ assert.deepEqual((await api('/api/experience/layout?view=all')).data.layout,empt
 assert.equal((await api('/api/experience/model')).data.version,read.data.version);
 const detail=await api('/api/experience/unit?id=created');assert.equal(detail.data.relations.length,2);
 const page=await worker.fetch(new Request(origin+'/'),{DATA});assert.equal(page.status,200);assert.match(await page.text(),/Astermio 星图/);
+const asset=await worker.fetch(new Request(origin+"/assets/mermaid.min.js"),{});assert.equal(asset.status,200);assert.match(asset.headers.get("content-type"),/application\/javascript/);assert.match(await asset.text(),/globalThis\["mermaid"\]/);assert.match(page.headers.get("content-security-policy"),/script-src 'self'/);
 const fields=model.views.find(v=>v.id==='fields');
 assert.deepEqual(projectScope(model,fields,'activity').units.map(x=>x.id),[]);
 assert.deepEqual(projectScope(model,fields,'product').units.map(x=>x.id),['activity','goal','note','calendarevent']);
