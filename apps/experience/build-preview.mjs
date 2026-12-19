@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Generate the self-contained browser-local preview from the actual workbench.
-import worker from "./worker.mjs";
+import {buildMermaidAsset} from "./build-mermaid-asset.mjs";
 import {writeFile} from "node:fs/promises";
 
+const mermaidAsset=await buildMermaidAsset();
+const {default:worker}=await import("./worker.mjs");
 const base="https://example.com";
 const page=await worker.fetch(new Request(base+"/"),{});
 if(!page.ok)throw Error("Unable to render workbench");
@@ -47,7 +49,8 @@ if(start<0||end<0)throw Error("Unable to find preview API insertion point");
 html=html.slice(0,start)+previewApi+html.slice(end);
 const workerSource=`// SPDX-License-Identifier: AGPL-3.0-or-later
 const HTML=${JSON.stringify(html)};
-export default {fetch(req){const u=new URL(req.url);if(u.pathname==="/api/v1/health")return Response.json({ok:true,mode:"local-example-preview",formatVersion:3});if(u.pathname!=="/")return new Response("Not found",{status:404});return new Response(HTML,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'"}})}};
+const MERMAID_ASSET=${JSON.stringify(mermaidAsset)};
+export default {fetch(req){const u=new URL(req.url);if(u.pathname==="/assets/mermaid.min.js"&&req.method==="GET")return new Response(MERMAID_ASSET,{headers:{"content-type":"application/javascript; charset=utf-8","cache-control":"public, max-age=3600","x-content-type-options":"nosniff"}});if(u.pathname==="/api/v1/health")return Response.json({ok:true,mode:"local-example-preview",formatVersion:3});if(u.pathname!=="/")return new Response("Not found",{status:404});return new Response(HTML,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'"}})}};
 `;
 const output=process.argv[2]??"preview-worker.mjs";await writeFile(output,workerSource);
 console.log("Generated browser-local preview",output);

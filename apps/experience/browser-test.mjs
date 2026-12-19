@@ -113,11 +113,33 @@ try{
  await ev('(()=>{const e=document.querySelector("#inspector input");e.value="Activity revised";e.dispatchEvent(new Event("input",{bubbles:true}))})()');
  await wait('[...document.querySelectorAll("[data-unit=activity] .nodeName")].every(n=>n.textContent==="Activity revised")','live Unit rename shared by both frames');
  await click('#inspector .notesEntry');await wait('!document.querySelector("#notesPanel").hidden','desktop Notes panel');assert.equal(await ev('!!document.querySelector(".notesHead .notesModes")'),true);assert.equal(await ev('!!document.querySelector("#inspector > .insSticky .insTabs")'),true);
- await ev('(()=>{const e=document.querySelector(".notesEditor");e.value="# Test notes";e.dispatchEvent(new Event("input",{bubbles:true}))})()');await textClick('#notesPanel button','Split');await wait('document.querySelector("#notesPanel .notesWorkspace").classList.contains("split")','split Notes editor');await click('#notesPanel .notesHead button[aria-label="Close Notes"]');
+ // Multiple independent diagrams mixed with ordinary Markdown; one invalid diagram
+ // must not break later diagrams or change persisted source.
+ const mixedNotes="# Mixed notes\nBefore diagrams with **bold** text.\n\n- First item\n- Second item\n\n```mermaid\nflowchart TD\n  A[Start] --> B[Finish]\n```\n\nBetween diagrams.\n\n| Name | Value |\n| --- | --- |\n| Example | 1 |\n\n```js\nconst example = \"mermaid\";\n```\n\n```mermaid\nnot a supported diagram\n```\n\n```mermaid\nsequenceDiagram\n  participant A as Example\n  participant B as Service\n  A->>B: Request\n```\n\nAfter diagrams.\n";
+ const editNotes=text=>ev('(()=>{const e=document.querySelector(".notesEditor");e.value='+JSON.stringify(text)+';e.dispatchEvent(new Event("input",{bubbles:true}))})()');
+ await editNotes(mixedNotes);
+ assert.equal(await ev('!!window.mermaid'),false,"editor-only mode does not load Mermaid");
+ await textClick('#notesPanel button','Split');await wait('document.querySelector("#notesPanel .notesWorkspace").classList.contains("split")','split Notes editor');
+ await wait('document.querySelectorAll(".notesDiagram[data-diagram-state=rendered] > svg").length===2&&document.querySelectorAll(".notesDiagram[data-diagram-state=error]").length===1','two Mermaid SVGs plus independent syntax fallback');
+ assert.equal(await ev('document.querySelector(".notesPreview h1").textContent'),"Mixed notes");
+ assert.equal(await ev('document.querySelector(".notesPreview strong").textContent'),"bold");
+ assert.equal(await ev('document.querySelectorAll(".notesPreview li").length'),2);
+ assert.equal(await ev('document.querySelector(".notesPreview table").rows.length'),2);
+ assert.match(await ev('document.querySelector(".notesPreview > pre").textContent'),/const example/);
+ assert.equal(await ev('document.querySelector(".notesDiagramError + pre").textContent'),"not a supported diagram");
+ assert.equal(await ev('[...document.querySelectorAll(".notesPreview p")].at(-1).textContent'),"After diagrams.");
+ assert.equal(await ev('new Set([...document.querySelectorAll(".notesDiagram > svg")].map(s=>s.id)).size'),2);
+ assert.equal(await ev('performance.getEntriesByType("resource").filter(e=>e.name.endsWith("/assets/mermaid.min.js")).length'),1,"load the local bundle once");
+ // Exercise an unfinished fence, then restore the original mixed Markdown.
+ await editNotes(mixedNotes+"\n```mermaid\nflowchart TD\n");
+ await wait('!![...document.querySelectorAll(".notesDiagramError")].find(e=>e.textContent.includes("incomplete code fence"))','unfinished Mermaid fence fallback');
+ await editNotes(mixedNotes);
+ await wait('document.querySelectorAll(".notesDiagram[data-diagram-state=rendered] > svg").length===2','rerender mixed notes after editing');
+ await click('#notesPanel .notesHead button[aria-label="Close Notes"]');
  assert.equal(store.has('model.json'),false);
  await click('#save');await until(()=>store.has('model.json'),'save semantic edit');
  assert.equal(modelStored().units.find(u=>u.id==='activity').name,'Activity revised');
- assert.equal(modelStored().units.find(u=>u.id==='activity').notes,'# Test notes');
+ assert.equal(modelStored().units.find(u=>u.id==='activity').notes,mixedNotes);
  const modelVersion=store.get('model.json').etag;
  await selectFrame(ref);await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Delete",bubbles:true}))');
  assert.equal(await ev('document.querySelectorAll("[data-unit=activity]").length'),2,"read-only deletion blocked");
@@ -205,7 +227,7 @@ try{
  await wait('document.querySelector("#saveLayout").disabled','scope layout saved');
  await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await wait('innerWidth<=760','narrow viewport');
- await selectFrame('primary:activity');await wait('!document.querySelector("#inspector").hidden','mobile inspector');await textClick('#inspector button','Unit');await click('#inspector .notesEntry');await wait('!document.querySelector("#notesPanel").hidden','mobile full screen Notes');assert.equal(await ev('getComputedStyle(document.querySelector("#notesPanel")).position'),"fixed");await click('#notesPanel .notesHead button[aria-label="Close Notes"]');
+ await selectFrame('primary:activity');await wait('!document.querySelector("#inspector").hidden','mobile inspector');await textClick('#inspector button','Unit');await click('#inspector .notesEntry');await wait('!document.querySelector("#notesPanel").hidden','mobile full screen Notes');assert.equal(await ev('getComputedStyle(document.querySelector("#notesPanel")).position'),"fixed");await wait('document.querySelectorAll(".notesDiagram[data-diagram-state=rendered] > svg").length===2','mobile mixed Mermaid preview');assert.equal(await ev('document.querySelector(".notesPreview").scrollWidth<=document.querySelector(".notesPreview").clientWidth+1'),true,"no full-note horizontal overflow");await click('#notesPanel .notesHead button[aria-label="Close Notes"]');
  await cmd('Emulation.clearDeviceMetricsOverride');
  await ev('document.querySelector("#workspace").value="verinasci";document.querySelector("#workspace").dispatchEvent(new Event("change",{bubbles:true}))');
  await wait('location.search.includes("verinasci") || !!document.querySelector(".appDialog")','workspace switch or confirmation');

@@ -46,6 +46,7 @@ Frame integration must not regress current edit/session, responsive or workspace
 | UI-04 | Unit identity separate from properties; text areas auto-grow, manual vertical resize, wrap long URLs |
 | UI-05 | Application dialogs, no native alert/confirm/prompt; browser beforeunload exception; consistent select arrow padding |
 | UI-06 | Canvas/Table/Tree remain usable; relations independently queryable; no giant child/relation list in main inspector |
+| UI-07 | Unit Notes preserve Markdown source; multiple Mermaid fenced blocks render alongside other Markdown, with independent error fallback; no model/layout changes for rendering |
 | DATA-01 | Legacy Model/Layout read-only audit and dry run; preserve IDs, property content, ordinary Relation IDs and metadata; explicit containment conversion approval |
 | DATA-02 | Preserve layouts, group membership, anchors, labels and old frame definitions; never overwrite original on dry run |
 | DATA-03 | Production backup and rollback tested before migration; optimistic concurrency; no production write during preview |

@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build:experience-assets
       - run: node --test apps/experience/frame-domain.test.mjs apps/experience/frame-runtime.test.mjs
       - run: node apps/experience/test.mjs
       - run: node apps/experience/browser-test.mjs
