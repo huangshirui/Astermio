@@ -32,10 +32,16 @@ includes the same Mermaid asset and requires no extra runtime bindings.
 Layout and semantic editing start locked independently. View tabs provide a
 context menu for Rename and Settings. Canvas Auto Layout affects only the
 current selection (or the current canvas) and participates in unified Workspace
-Undo / Redo. Save retains history; Reload discards local edits and history
+Undo / Redo. A successful Save clears both histories; a failed Save preserves
+local edits and history. Reload discards local edits and history
 after confirmation. Unsaved data and history are kept in browser IndexedDB,
 with separate draft sessions for concurrent tabs. Browser storage is not a
-backup and may be cleared by the user or browser.
+backup and may be cleared by the user or browser. Units, Types, Reload, Import
+and Export are directly accessible from the Workspace toolbar. Import is only
+enabled during semantic editing and replaces the local working model without
+writing the remote version. Model-only JSON remains supported and retains
+compatible existing layouts; a workspace envelope can include explicit layouts.
+Export remains available while browsing.
 
 The `/api/experience/workspace` endpoint stores a Model and all View/scope
 Layouts in one versioned R2 envelope. A conditional write against the last

@@ -226,5 +226,5 @@ Revision 19 / Layout 19
 
 ### Experience 布局交互
 
-首次显示 Frame 时固化自动计算的坐标。删除展示 Frame 时，保留其余 Frame 的坐标；存续的子框传递被移除父框的相对偏移量，保持绝对位置。Experience 工作台默认锁定布局和语义编辑，两个开关独立；View 管理独立于两个开关。Undo / Redo 与 Save 均为 Workspace 范围，历史记录包含操作视图和导航上下文。Reload Workspace 重新加载服务端最新版本，明确确认后丢弃本地草稿并清空历史。服务端以单个条件写入提交 Workspace 的 Model 与 Layout，旧版本保存失败，不静默覆盖。
+首次显示 Frame 时固化自动计算的坐标。删除展示 Frame 时，保留其余 Frame 的坐标；存续的子框传递被移除父框的相对偏移量，保持绝对位置。Experience 工作台默认锁定布局和语义编辑，两个开关独立；View 管理独立于两个开关。Undo / Redo 与 Save 均为 Workspace 范围，历史记录包含操作视图和导航上下文；Save 成功后清空 Undo / Redo，失败则保留本地草稿和历史。Import 仅替换本地工作副本，必须显式 Save 才提交服务端。Reload 重新加载服务端最新版本，明确确认后丢弃本地草稿并清空历史。服务端以单个条件写入提交 Workspace 的 Model 与 Layout，旧版本保存失败，不静默覆盖。
 

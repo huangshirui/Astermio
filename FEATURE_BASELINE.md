@@ -16,7 +16,7 @@ Frame integration must not regress current edit/session, responsive or workspace
 | MOD-04 | Workspace-wide chronological undo/redo spanning semantic, layout and View edits; coalesce typing and restore operation View/scope/selection |
 | MOD-05 | Create Unit at viewport center/current scope; selected primary/reference creates semantic child; selected visual frame creates scope child and visual membership |
 | MOD-06 | Delete real Unit only via explicit semantic delete; clean relations and frame references |
-| MOD-07 | Relation CRUD, schema CRUD, import/export, browse workspace objects |
+| MOD-07 | Relation CRUD, Type CRUD, direct Units/Types/Reload/Import/Export toolbar access; Import enabled only for semantic editing, changes local working copy only until Save |
 | VW-01 | View tabs, creation/edit/deletion independent of both locks; Rename and Settings via tab context menu; renderer switch; filters shared by expand and drill |
 | VW-02 | Independent layouts per workspace/view/scope; preserve unsaved caches on View navigation; switching Workspace with unsaved changes requires explicit discard |
 | VW-03 | Configure semantic hierarchy display, independent of semantic parent |
@@ -37,7 +37,7 @@ Frame integration must not regress current edit/session, responsive or workspace
 | REL-03 | Dynamic anchors, edge selection/delete, reverse direction, endpoint replacement |
 | REL-04 | Edge layout binds a Relation to particular Frame endpoints; default once per relation; move to same Unit's reference is Layout-only |
 | REL-05 | Orthogonal obstacle avoidance, lane separation, label avoidance and manual label placement |
-| LAY-01 | Layout locked on startup, independent of semantic edit toggle; Workspace Save commits model and all layouts atomically; Reload discards draft and clears history |
+| LAY-01 | Layout locked on startup, independent of semantic edit toggle; Workspace Save commits model and all layouts atomically; successful Save clears Undo/Redo, failed Save preserves them; Reload discards draft and clears history |
 | LAY-02 | One unified Workspace undo/redo; one drag or auto-layout operation per entry; restore operation context; locks do not prevent history navigation |
 | LAY-03 | Density, edge visibility, colors, size, collapsed state; no semantic changes |
 | UI-01 | No visible version; toolbar groups, View tabs, canvas controls, menu layering/outside close |
