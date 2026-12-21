@@ -25,6 +25,20 @@ async function api(path,body){
   const next={workspaces:clone(body.workspaces),version:crypto.randomUUID()};remember(registryKey,next);return {version:next.version};
  }
  if(!registry.workspaces.some(w=>w.id===workspace&&!w.deleted))throw Error("Unknown workspace");
+ const draftKey=previewPrefix+workspace+":workspace-v1",saved=local(draftKey,null);
+ if(path==="workspace-revision")return {version:saved?.version??null};
+ if(path==="workspace"&&body===undefined){
+  if(saved)return clone(saved);
+  const model=local(previewPrefix+workspace+":model",null)?.model??(workspace==="example"?previewSeed:{formatVersion:3,units:[],relations:[],schemas:[],views:[{id:"all",name:"Overview",types:[],relations:[],relatedOnly:false}]});
+  const layouts={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),prefix="astermio."+previewPrefix+workspace+":layout?";if(!k?.startsWith(prefix))continue;const q=new URLSearchParams(k.slice(prefix.length)),entry=JSON.parse(localStorage.getItem(k));if(entry?.layout)layouts[JSON.stringify([q.get("view")||"all",q.get("scope")||""])]=entry.layout}
+  return {model,layouts,version:null};
+ }
+ if(path==="workspace"){
+  const commit=()=>{const current=local(draftKey,null);if((current?.version??null)!==body.version){const error=Error("Online version updated — reload before saving");error.status=409;throw error}
+   const err=validate(body.model);if(err)throw Error(err);for(const [k,l] of Object.entries(body.layouts)){const [view,scope]=JSON.parse(k);frameDomain.validateLayout(l,body.model);frameDomain.projectFrames(body.model,body.model.views.find(v=>v.id===view),scope,l)}
+   const next={version:crypto.randomUUID(),model:clone(body.model),layouts:clone(body.layouts)};remember(draftKey,next);return {version:next.version}};
+  return navigator.locks?navigator.locks.request(draftKey,commit):commit();
+ }
  const modelKey=previewPrefix+workspace+":model",empty={formatVersion:3,units:[],relations:[],schemas:[],views:[{id:"all",name:"Overview",types:[],relations:[],relatedOnly:false}]};
  const current=local(modelKey,null)?.model??(workspace==="example"?previewSeed:empty);
  const isLayout=path.startsWith("layout?");if(path!=="model"&&!isLayout)throw Error("Unknown preview path");
@@ -54,3 +68,4 @@ export default {fetch(req){const u=new URL(req.url);if(u.pathname==="/assets/mer
 `;
 const output=process.argv[2]??"preview-worker.mjs";await writeFile(output,workerSource);
 console.log("Generated browser-local preview",output);
+

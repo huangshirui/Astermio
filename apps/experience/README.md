@@ -25,3 +25,26 @@ Install dependencies with `npm ci --ignore-scripts` and run
 generated `apps/experience/dist/mermaid-asset.mjs` module). `npm run test:online` builds it
 automatically. The standalone local-storage Preview build (`npm run build:preview -- output.mjs`)
 includes the same Mermaid asset and requires no extra runtime bindings.
+
+
+## Workspace editor preview
+
+Layout and semantic editing start locked independently. View tabs provide a
+context menu for Rename and Settings. Canvas Auto Layout affects only the
+current selection (or the current canvas) and participates in unified Workspace
+Undo / Redo. Save retains history; Reload discards local edits and history
+after confirmation. Unsaved data and history are kept in browser IndexedDB,
+with separate draft sessions for concurrent tabs. Browser storage is not a
+backup and may be cleared by the user or browser.
+
+The `/api/experience/workspace` endpoint stores a Model and all View/scope
+Layouts in one versioned R2 envelope. A conditional write against the last
+observed ETag commits the entire envelope or rejects a stale revision.
+`/api/experience/workspace-revision` supports lightweight revision polling.
+Legacy reads can project the saved envelope; legacy independent writes are
+rejected after the first envelope save. Legacy loading is read-only until the
+first explicit Save. Production adoption requires separate data migration,
+backup and validation; the preview uses isolated synthetic data.
+
+Run `node apps/experience/workspace.test.mjs` for storage/concurrency contracts
+and `node apps/experience/browser-test.mjs` for editor interactions.

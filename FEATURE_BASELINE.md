@@ -12,18 +12,18 @@ Frame integration must not regress current edit/session, responsive or workspace
 | WSP-01 | Switch isolated workspaces; create, rename, soft-delete and restore; stable IDs; reject deleting last active workspace |
 | MOD-01 | One Unit per ID; text properties and schema required fields; no per-object Apply/Save |
 | MOD-02 | Single semantic parentId; cycle and dangling-parent protection; arbitrary Relation types do not define composition |
-| MOD-03 | Model edit session, cache changes, Save Changes, Cancel; valid edits visible immediately; viewing hides semantic editing controls |
-| MOD-04 | Model undo/redo; coalesce typing, restore related layout changes without discarding independent changes |
+| MOD-03 | Independent semantic edit toggle; valid edits visible immediately; locked state hides semantic editing controls; Workspace Save/Reload controls persistence |
+| MOD-04 | Workspace-wide chronological undo/redo spanning semantic, layout and View edits; coalesce typing and restore operation View/scope/selection |
 | MOD-05 | Create Unit at viewport center/current scope; selected primary/reference creates semantic child; selected visual frame creates scope child and visual membership |
 | MOD-06 | Delete real Unit only via explicit semantic delete; clean relations and frame references |
 | MOD-07 | Relation CRUD, schema CRUD, import/export, browse workspace objects |
-| VW-01 | View tabs, creation/edit/deletion, renderer switch; filters shared by expand and drill |
-| VW-02 | Independent layouts per workspace/view/scope; preserve unsaved caches on navigation |
+| VW-01 | View tabs, creation/edit/deletion independent of both locks; Rename and Settings via tab context menu; renderer switch; filters shared by expand and drill |
+| VW-02 | Independent layouts per workspace/view/scope; preserve unsaved caches on View navigation; switching Workspace with unsaved changes requires explicit discard |
 | VW-03 | Configure semantic hierarchy display, independent of semantic parent |
 | FRM-01 | One logical Unit may have a primary frame plus any number of reference frames, each with stable frame identity |
 | FRM-02 | Reference frame shares live name/type/properties, independent location/size/color/visual parent, reference icon |
 | FRM-03 | Visual frame has no Unit, supports nested groups, rename, delete without deleting members, move and resize |
-| FRM-04 | Create/remove reference, hide/restore primary, visual parent changes and frame CRUD work in viewing mode and save via Layout |
+| FRM-04 | Create/remove reference, hide/restore primary, visual parent changes and Group CRUD require unlocked Layout, independent of semantic editing |
 | FRM-05 | Frame and Unit identity separate in selection, layout, hit testing and relationship endpoints |
 | FRM-06 | Ctrl drag primary into actual Unit changes semantic parent in edit mode; into visual frame only changes layout; reference drag only changes visual parent |
 | FRM-07 | Independent visual parent selector, no visual cycles; parent move carries descendants; dynamic title boundary |
@@ -37,8 +37,8 @@ Frame integration must not regress current edit/session, responsive or workspace
 | REL-03 | Dynamic anchors, edge selection/delete, reverse direction, endpoint replacement |
 | REL-04 | Edge layout binds a Relation to particular Frame endpoints; default once per relation; move to same Unit's reference is Layout-only |
 | REL-05 | Orthogonal obstacle avoidance, lane separation, label avoidance and manual label placement |
-| LAY-01 | Layout edit allowed in viewing and editing; independent Save/Restore; model cancel does not discard unrelated layouts |
-| LAY-02 | Layout undo/redo, one drag one operation; undo/redo consistent for cross-layer actions |
+| LAY-01 | Layout locked on startup, independent of semantic edit toggle; Workspace Save commits model and all layouts atomically; Reload discards draft and clears history |
+| LAY-02 | One unified Workspace undo/redo; one drag or auto-layout operation per entry; restore operation context; locks do not prevent history navigation |
 | LAY-03 | Density, edge visibility, colors, size, collapsed state; no semantic changes |
 | UI-01 | No visible version; toolbar groups, View tabs, canvas controls, menu layering/outside close |
 | UI-02 | Desktop right inspector; narrow viewport bottom drawer; touch ability alone does not change desktop layout |
@@ -49,9 +49,9 @@ Frame integration must not regress current edit/session, responsive or workspace
 | UI-07 | Unit Notes preserve Markdown source; multiple Mermaid fenced blocks render alongside other Markdown, with independent error fallback; no model/layout changes for rendering |
 | DATA-01 | Legacy Model/Layout read-only audit and dry run; preserve IDs, property content, ordinary Relation IDs and metadata; explicit containment conversion approval |
 | DATA-02 | Preserve layouts, group membership, anchors, labels and old frame definitions; never overwrite original on dry run |
-| DATA-03 | Production backup and rollback tested before migration; optimistic concurrency; no production write during preview |
+| DATA-03 | Production backup and rollback tested before migration; Workspace-scoped optimistic concurrency, first successful save wins; stale revisions cannot save; no production write during preview |
 
-Deferred: alignment, distribute, automatic layout, View tab drag ordering, durable unsaved edit recovery unless separately approved.
+Workspace local drafts and history persist per independent page session; remote revision updates require Reload. Auto Layout affects selection or current View only, preserving semantic data. Deferred: alignment, distribute, View tab drag ordering.
 
 ## Release gates
 
@@ -62,3 +62,4 @@ Deferred: alignment, distribute, automatic layout, View tab drag ordering, durab
 5. Do not mark a requirement passed merely because source code exists. Record actual test commands/results and untested limitations.
 
 Current integration state: baseline and migration/projection foundation only. The runtime workbench must be integrated and verified before release.
+
