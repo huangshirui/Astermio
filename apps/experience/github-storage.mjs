@@ -27,7 +27,7 @@ export class GitHubStorage {
       const message=r.errors.map(e=>e.message).join("; ");
       // Never echo upstream errors (which can contain access details).
       if(/expected|head.*changed|stale/i.test(message))fail("Branch changed during commit. Retry Save.",409);
-      if(/protect|rule|pull request|permission|not permitted|denied/i.test(message))fail("Branch protection or repository permissions prevent this commit. Create a working branch.",403);
+      if(/protect|rule|pull request|permission|not permitted|denied|not accessible/i.test(message))fail("Branch protection or repository permissions prevent this commit. Create a working branch.",403);
       fail("GitHub rejected the operation",422)
     }return r.data;
   }
@@ -91,7 +91,7 @@ export class GitHubStorage {
     if(!repo.writable)fail("Repository is read-only",403);
     const {additions,deletions}=diffFiles(before,after);
     if(!additions.length&&!deletions.length)return head;
-    const input={branch:{repositoryNameWithOwner:repo.full_name,refName:"refs/heads/"+branchName(branch)},expectedHeadOid:head,message:{headline:message.slice(0,200)},fileChanges:{
+    const input={branch:{repositoryNameWithOwner:repo.full_name,branchName:branchName(branch)},expectedHeadOid:head,message:{headline:message.slice(0,200)},fileChanges:{
       additions:additions.map(f=>({path:dir+"/"+f.path,contents:fileContent(f.contents)})),
       deletions:deletions.map(f=>({path:dir+"/"+f.path}))}};
     const data=await this.graphql("mutation($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){commit{oid}}}",{input});

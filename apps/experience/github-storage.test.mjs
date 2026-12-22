@@ -58,6 +58,7 @@ async function mockFetch(raw,init={}){
   }
   if(path==="/graphql"&&body.query.startsWith("mutation")){
     const input=body.variables.input;lastInput=input;
+    assert.deepEqual(input.branch,{repositoryNameWithOwner:repo.full_name,branchName:"main"},"GitHub CommittableBranch schema uses branchName, not refName");
     if(protectedBranch)return reply({errors:[{message:"Branch protection requires pull request"}]});
     const head=refs.get("main");if(input.expectedHeadOid!==head)return reply({errors:[{message:"Expected head oid mismatch"}]});
     const next=new Map(commits.get(head).files);
@@ -87,6 +88,11 @@ protectedBranch=true;const back=structuredClone(beforeRelation);back.model.units
 await assert.rejects(gh.save(repo,"main",".astermio",back,validate),e=>e.status===403);
 await assert.rejects(gh.save({...repo,writable:false},"main",".astermio",back,validate),e=>e.status===403);
 assert.equal(commitCount,3);
+protectedBranch=false;
+const newCommit=await gh.initialize(repo,"main","new-workspace",snapshot,"Synthetic new workspace",validate);
+assert.equal(refs.get("main"),newCommit);
+assert.equal(commitCount,4);
+assert.equal((await gh.load(repo,"main","new-workspace",validate)).name,"Synthetic new workspace");
 
 // Disabled integration preserves existing Cloud behavior; authenticated actions
 // require a session before any repository lookup, even if an ID is supplied.
