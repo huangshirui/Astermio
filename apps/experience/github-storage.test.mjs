@@ -109,12 +109,12 @@ const DATA={
  async delete(k){objects.delete(k)}
 };
 const configured={...env,DATA};
-const realFetch=globalThis.fetch;
+const realFetch=globalThis.fetch;let tokenFailure=null;
 globalThis.fetch=async function(raw,init){
  assert(this===undefined,"fetch must not be invoked with the storage instance as receiver");
  assert.equal(init.headers["User-Agent"],"Astermio");
  const url=new URL(raw);
- if(url.hostname==="github.com"&&url.pathname==="/login/oauth/access_token"){assert(init.body.get("code_verifier"));return reply({access_token:"synthetic-user-token",expires_in:3600})}
+ if(url.hostname==="github.com"&&url.pathname==="/login/oauth/access_token"){assert.equal(init.redirect,"manual");assert(new URLSearchParams(init.body).get("code_verifier"));if(tokenFailure)return tokenFailure();return reply({access_token:"synthetic-user-token",expires_in:3600})}
  if(url.pathname==="/user")return reply({id:identity,login:"example-user-"+identity});
  return mockFetch(raw,init)
 };
@@ -134,6 +134,15 @@ try{
    const request=new Request(start+action,{headers:{Cookie:cookie,...(body?{Origin:origin,"Content-Type":"application/json"}:{})},...(body?{method:"PUT",body:JSON.stringify(body)}:{})});
    const r=await worker.fetch(request,configured);return {status:r.status,...await r.json()}
  }
+ async function rejectedLogin(failure,message,status){
+   tokenFailure=failure;
+   const a=await worker.fetch(new Request(start+"authorize"),configured);
+   const state=new URL(a.headers.get("Location")).searchParams.get("state");
+   const cb=await worker.fetch(new Request(start+"callback?code=synthetic&state="+state,{headers:{Cookie:a.headers.getSetCookie()[0].split(";")[0]}}),configured);
+   assert.equal(cb.status,status);assert.deepEqual(await cb.json(),{error:message});assert.equal(cb.headers.get("Set-Cookie"),null);tokenFailure=null;
+ }
+ await rejectedLogin(()=>new Response(null,{status:302,headers:{Location:"https://example.invalid/"}}),"GitHub token exchange returned an unexpected redirect",502);
+ await rejectedLogin(()=>reply({error:"bad_verification_code"}),"Authorization code is invalid or expired; reconnect",401);
  const alice=await login();
  assert.equal((await call("status",alice)).user.id,101);
  assert.equal((await call("link",alice,{repository:repo.full_name,directory:".astermio",branch:"main",create:false},"https://other.example")).status,403);

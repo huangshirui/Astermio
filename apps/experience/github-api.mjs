@@ -60,9 +60,13 @@ export async function githubEndpoint(req,env,validateSnapshot,copyToCloud){
       if(!d||d.expires<=Date.now())throw new GitHubError("Authorization expired; reconnect",400);
       await env.DATA.delete(stateKey(state));
       stage="token exchange";
-      const tokenResponse=await fetcher("https://github.com/login/oauth/access_token",{method:"POST",headers:{Accept:"application/json","User-Agent":"Astermio","Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.GITHUB_CLIENT_ID,client_secret:env.GITHUB_CLIENT_SECRET,code,redirect_uri:url.origin+PREFIX+"callback",code_verifier:d.verifier}),redirect:"error"});
-      const t=await tokenResponse.json();
-      if(!tokenResponse.ok||!t.access_token)throw new GitHubError("GitHub authorization failed",401);
+      const tokenResponse=await fetcher("https://github.com/login/oauth/access_token",{method:"POST",headers:{Accept:"application/json","User-Agent":"Astermio","Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.GITHUB_CLIENT_ID,client_secret:env.GITHUB_CLIENT_SECRET,code,redirect_uri:url.origin+PREFIX+"callback",code_verifier:d.verifier}).toString(),redirect:"manual"});
+      if(tokenResponse.status>=300&&tokenResponse.status<400)throw new GitHubError("GitHub token exchange returned an unexpected redirect",502);
+      let t;try{t=await tokenResponse.json()}catch{throw new GitHubError("GitHub token exchange returned a non-JSON response ("+tokenResponse.status+")",502)};
+      if(!tokenResponse.ok||!t.access_token){
+        const known={bad_verification_code:"Authorization code is invalid or expired; reconnect",incorrect_client_credentials:"GitHub App client credentials rejected; check deployment configuration",redirect_uri_mismatch:"GitHub App callback URL mismatch",bad_code_verifier:"GitHub PKCE verification failed; reconnect"};
+        throw new GitHubError(Object.hasOwn(known,t.error)?known[t.error]:"GitHub authorization failed",401);
+      }
       stage="identity lookup";
       const user=await new GitHubStorage(t.access_token,fetcher).request("/user");
       if(!Number.isSafeInteger(user.id)||typeof user.login!=="string")throw new GitHubError("GitHub identity unavailable",401);

@@ -15,7 +15,8 @@ export class GitHubStorage {
     const response=await this.fetcher("https://api.github.com"+path,{method:method||(body===undefined?"GET":"POST"),headers:{
       Accept:"application/vnd.github+json","User-Agent":"Astermio","X-GitHub-Api-Version":"2022-11-28",
       ...(anonymous?{}:{Authorization:"Bearer "+this.token}),...(body===undefined?{}:{"Content-Type":"application/json"})},
-      ...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:"error"});
+      ...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:"manual"});
+    if(response.status>=300&&response.status<400)fail("GitHub returned an unexpected redirect",502);
     let result;try{result=await response.json()}catch{fail("GitHub returned an invalid response",502)}
     if(!response.ok)fail(response.status===401?"Reconnect GitHub":response.status===404?"Repository, branch or file unavailable":response.status===403?"GitHub access denied or rate limit reached":response.status===422?"GitHub rejected the requested change":"GitHub request failed",response.status);
     return result;
