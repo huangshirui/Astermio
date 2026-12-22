@@ -219,13 +219,13 @@ try{
  await wait('!!document.querySelector(".workspaceDialog")&&document.querySelector(".workspaceDialog").textContent.includes("Authorize repositories to open")',"OAuth resume and authorization guidance");
  await textClick('.workspaceDialog button','Open from GitHub');
  await wait('document.querySelector(".workspaceDialog").textContent.includes("No authorized repositories")',"empty repo list");
- assert.equal(await ev('document.querySelector(".workspaceDialog input[placeholder=\"owner/repository\"]").closest("div").parentElement.hidden||!document.querySelector(".workspaceDialog input[placeholder=\"owner/repository\"]").getClientRects().length'),true);
+ assert.equal(await ev('Array.from(document.querySelectorAll(".workspaceDialog input")).find(x=>x.placeholder==="owner/repository").getClientRects().length===0'),true);
  ghRepos=true;await ev('window.dispatchEvent(new Event("focus"))');await wait('document.querySelectorAll(".githubRepoList button").length===2',"refresh installed repositories");
- await ev('(()=>{const x=document.querySelector(".workspaceDialog input[aria-label=\"Search repositories\"]");x.value="alpha";x.dispatchEvent(new Event("input"))})()');
+ await ev('(()=>{const x=Array.from(document.querySelectorAll(".workspaceDialog input")).find(x=>x.getAttribute("aria-label")==="Search repositories");x.value="alpha";x.dispatchEvent(new Event("input"))})()');
  assert.equal(await ev('document.querySelectorAll(".githubRepoList button").length'),1);
  await click('.githubRepoList button');await wait('Array.from(document.querySelectorAll(".workspaceDialog input")).some(e=>e.value==="docs/workspace")',"automatic repository, branch and directory loading");
  assert.equal(await ev('Array.from(document.querySelectorAll(".workspaceDialog select")).some(x=>x.value==="main")'),true);
- await textClick('.workspaceDialog button','Enter public repository address');assert.equal(await ev('document.querySelector(".workspaceDialog input[placeholder=\"owner/repository\"]").getClientRects().length>0'),true);
+ await textClick('.workspaceDialog button','Enter public repository address');assert.equal(await ev('Array.from(document.querySelectorAll(".workspaceDialog input")).find(x=>x.placeholder==="owner/repository").getClientRects().length>0'),true);
  assert.deepEqual(errors,[]);console.log('Chromium workspace checks passed: localization, menu order, Reload state, mouse selection/panning, locks, group/reference, view tabs, cross-view history, auto layout, Notes, Unit Graph, draft, import, save boundary, conflict, drill, renderers and responsive inspector.');
 }finally{ws?.close();chrome.kill('SIGTERM');await Promise.race([new Promise(r=>chrome.once('exit',r)),pause(3000)]);server.closeAllConnections();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200})}
 
