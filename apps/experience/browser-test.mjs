@@ -75,11 +75,34 @@ try{
  await click('#graphHierarchy');await wait('!!document.querySelector("[data-graph-unit=goal]")&&!document.querySelector("[data-graph-hierarchy]")','ordinary relation graph without hierarchy');
  assert.equal(await ev('document.querySelectorAll("[data-graph-unit=goal]").length'),1);
  assert.equal(await ev('document.querySelector("#graphPanel [data-relation=r8]")!==null'),true,"actual directed relation identified");
+ assert.equal(await ev('getComputedStyle(document.querySelector(".unitGraphStage")).backgroundImage'),"none","Graph does not share Canvas dot pattern");
+ assert.equal(await ev('getComputedStyle(document.querySelector(".unitGraphStage")).backgroundColor'),"rgb(255, 255, 255)","Graph white background");
+ await wait('document.querySelector(".unitGraphRoot").dataset.motion==="settling"','graph settling after hierarchy change');
+ await wait('document.querySelector(".unitGraphRoot").dataset.motion==="idle"','graph animation finishes');
+ // Hovering a leaf highlights its neighbors and dims unrelated graph objects.
+ await ev('document.querySelector("[data-graph-unit=title]").dispatchEvent(new PointerEvent("pointerover",{bubbles:true,pointerType:"mouse"}))');
+ assert.equal(await ev('document.querySelector(".unitGraphRoot").classList.contains("unitGraphHasFocus")&&document.querySelector("[data-graph-unit=goal]").classList.contains("unitGraphDim")'),true,"neighbor focus");
+ await ev('document.querySelector("[data-graph-unit=title]").dispatchEvent(new PointerEvent("pointerout",{bubbles:true,pointerType:"mouse"}))');
+ const graphGoalBefore=await ev('document.querySelector("[data-graph-unit=goal]").getAttribute("transform")'),graphGoalPoint=await center("[data-graph-unit=goal] .unitGraphNodeCircle");
+ await drag(graphGoalPoint,{x:graphGoalPoint.x+55,y:graphGoalPoint.y+20},0,"left");
+ assert.equal(await ev('document.querySelector("#graphPanel").dataset.center'),"activity","node drag does not recenter");
+ assert.notEqual(await ev('document.querySelector("[data-graph-unit=goal]").getAttribute("transform")'),graphGoalBefore,"node temporarily deflects");
+ await wait('document.querySelector(".unitGraphRoot").dataset.motion==="idle"','drag animation settles');
+ assert.equal(await ev('document.querySelector("[data-graph-unit=goal]").getAttribute("transform")'),graphGoalBefore,"drag returns to automatic geometry");
+
  assert.equal(await ev('document.querySelector("#save").disabled&&document.querySelector("#reload").disabled&&document.querySelector("#undoModel").disabled&&document.querySelector("#redoModel").disabled'),true,"graph exploration never creates a workspace edit");
  await click('#graphZoomIn');const graphTransform=await ev('document.querySelector(".unitGraphWorld").getAttribute("transform")');assert.ok(graphTransform.includes("scale("));
  await click('#inspector .notesEntry');await wait('document.querySelector("#graphPanel").hidden&&!document.querySelector("#notesPanel").hidden','Notes and Graph are mutually exclusive');
  await click('#inspector .graphEntry');await wait('!document.querySelector("#graphPanel").hidden&&document.querySelector("#notesPanel").hidden','Graph replaces Notes');assert.equal(await ev('document.querySelector("#graphDepth").value'),"2","new Graph starts at two hops");
  await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');assert.equal(await ev('document.querySelector("#graphPanel").hidden'),true);
+ // Accessibility: the OS reduced-motion setting skips all settling tweens.
+ await cmd('Emulation.setEmulatedMedia',{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+ await click('#inspector .graphEntry');await wait('!document.querySelector("#graphPanel").hidden','open reduced-motion graph');
+ assert.equal(await ev('document.querySelector(".unitGraphRoot").dataset.motion'),"idle");
+ await ev('document.querySelector("#graphDepth").value="3";document.querySelector("#graphDepth").dispatchEvent(new Event("change",{bubbles:true}))');
+ assert.equal(await ev('document.querySelector(".unitGraphRoot").dataset.motion'),"idle");
+ await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
+ await cmd('Emulation.setEmulatedMedia',{features:[]});
  // The large-neighborhood guard reports complete counts, then displays all
  // nodes upon explicit confirmation rather than silently omitting any.
  assert.deepEqual(await ev(`(()=>{const host=document.createElement("div");host.style.cssText="position:absolute;left:-10000px;width:800px;height:500px";document.body.append(host);const model={units:Array.from({length:352},(_,i)=>({id:String(i),name:"Example "+i,type:"Example"})),relations:Array.from({length:351},(_,i)=>({id:String(i),from:"0",to:String(i+1),type:"links"}))};const mounted=mountUnitGraph(graphRuntime,{host,model,state:{centerId:"0",depth:2,hierarchy:false,relationType:""},t:(key,params={})=>key.replace(/\\{(\\w+)\\}/g,(_,name)=>params[name]??name),onCenter(){},guard:()=>true});try{const before=[!host.querySelector(".unitGraphWarning").hidden,host.querySelectorAll("[data-graph-unit]").length,host.querySelector(".unitGraphWarning p").textContent.includes("352")];host.querySelector("#graphRenderAnyway").click();return [...before,host.querySelector(".unitGraphWarning").hidden,host.querySelectorAll("[data-graph-unit]").length]}finally{mounted.dispose();host.remove()}})()`),[true,0,true,true,352]);

@@ -87,3 +87,11 @@ state. Opening, closing, exploring, zooming, or panning the Graph does not
 change View, Model, Layout, history, or saved Workspace revision. The Graph
 is available in read-only and editing modes and uses the Notes panel's
 responsive desktop/full-screen mobile behavior.
+
+The Graph surface deliberately has no canvas grid. A bounded, cancelable
+damped transition follows changes of center, depth and relation filters;
+hover/focus emphasizes connected nodes and edges. A desktop left-drag
+transiently deflects a node and its neighbors, then settles back on release;
+left-click still recenters and right-drag pans. Reduced-motion preferences
+are honored. Neighborhoods exceeding 250 nodes or 750 links render without
+settling animation or node dragging to keep interaction responsive.
