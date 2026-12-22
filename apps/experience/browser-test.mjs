@@ -27,6 +27,13 @@ try{
  await cmd('Runtime.enable');await cmd('Page.enable');await cmd('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/?workspace=example'});
  await wait(`!!document.querySelector('[data-frame="primary:product"]')`,'load initial canvas');
  assert.equal(await ev('document.querySelector("#inspector").hidden'),true);
+ // Optional GitHub adapter must not change the default cloud toolbar or require sign-in.
+ assert.equal(await ev('document.querySelector("#githubTools").hidden'),true);
+ await click('#manageWorkspaces');
+ await wait('!!document.querySelector(".workspaceDialog")','workspace manager');
+ assert.equal(await ev('document.querySelector(".workspaceDialog").textContent.includes("Astermio Cloud")&&document.querySelector(".workspaceDialog").textContent.includes("Open from GitHub")'),true);
+ await textClick('.workspaceDialog button','×');
+ assert.equal(await ev('!document.querySelector(".workspaceDialog")'),true);
  const missingTips='[...document.querySelectorAll(".node button")].filter(b=>!b.title.trim()||!b.getAttribute("aria-label")?.trim()).map(b=>b.textContent)';
  assert.deepEqual(await ev(missingTips),[]);
  assert.equal(await ev('document.querySelector("[data-unit=product] .drill").title'),'Drill down into Example Platform');

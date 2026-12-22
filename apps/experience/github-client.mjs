@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Injected into the workbench. The existing editor remains the working copy.
+export function createGitHubClient(localOnly=false){
+  let status={enabled:false,connected:false,links:[]},branch=new URLSearchParams(location.search).get("branch")||"",writable=false,publicRepo=false,name="",commit="",review=false;
+  const tr=trText;
+  const current=()=>status.links.find(l=>l.id===workspace);
+  const isGitHub=()=>!!current();
+  const request=async(action,params={},body)=>{
+    const q=new URLSearchParams(params);const r=await fetch("/api/experience/github/"+action+"?"+q,body===undefined?{}:{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const result=await r.json();if(!r.ok){const e=Error(result.error||r.statusText);e.status=r.status;throw e}return result
+  };
+  const call=(action,body)=>request(action,{workspace,branch},body);
+  const cacheKey=()=>"github-cache:"+workspace+":"+encodeURIComponent(branch);
+  async function cache(snapshot){try{if(draftDb)await dbRequest("readwrite",store=>store.put({key:cacheKey(),cache:true,updated:Date.now(),snapshot:clone(snapshot)}))}catch{}}
+  async function workspaceApi(body){
+    if(body!==undefined){const saved=await call("workspace",body);await cache(saved);return saved}
+    let cached;try{if(draftDb)cached=(await dbRequest("readonly",s=>s.get(cacheKey())))?.snapshot}catch{}
+    if(cached){const rev=await call("workspace-revision");if(rev.tree&&cached.version?.split(":")[1]===rev.tree){
+      const snapshot={...cached,version:rev.version,head:rev.head,writable:rev.writable,public:rev.public};await cache(snapshot);return snapshot
+    }}
+    const snapshot=await call("workspace");await cache(snapshot);return snapshot
+  }
+  async function init(){if(!localOnly)try{status=await request("status")}catch{}if(isGitHub())branch=branch||current().branch;else branch="";updateHeader()}
+  function list(){return status.links.map(l=>({...l,deleted:false,github:true}))}
+  function updateHeader(){const b=$("githubTools");if(!b)return;b.hidden=!isGitHub();b.textContent="⑂ "+(branch||"");b.title=tr("GitHub branch and collaboration");b.setAttribute("aria-label",b.title);}
+  function install(r){writable=!!r.writable;publicRepo=!!r.public;name=r.name||current()?.name||"";commit=r.head||"";if(current())current().name=name;updateHeader();workspaceOptions()}
+  function nav(target,targetBranch=""){const url=new URL(location.href);url.searchParams.set("workspace",target);url.searchParams.delete("github");if(targetBranch)url.searchParams.set("branch",targetBranch);else url.searchParams.delete("branch");remember("workspace",target);location.href=url.href}
+  async function preserve(){if(formDirty){await notice(tr("Invalid field"),tr("Correct invalid fields before saving"));return false}
+    if(workspaceDirty()){if(!await ask(tr("Unsaved changes"),tr("Keep the current draft locally and switch?"),tr("Keep draft & switch")))return false;await persistDraft();if(draftFailed){await notice(tr("Workspace error"),tr("Local draft could not be saved"));return false}}
+    return true
+  }
+  async function changeBranch(target){if(target===branch||!await preserve())return;await call("remember-branch",{branch:target});nav(workspace,target)}
+  function panel(title){
+    const overlay=E("div","workspaceDialog"),p=E("div");overlay.append(p);document.body.append(overlay);
+    const close=()=>overlay.remove();const header=E("div","insHead");header.append(E("h2","",tr(title)),B("×",close,"plain",tr("Close")));p.append(header);return {p,close}
+  }
+  function button(parent,label,fn,cls=""){const b=B(tr(label),async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){msg(e.message,true);await notice(tr("GitHub"),e.message)}finally{b.disabled=false}},cls);parent.append(b);return b}
+  async function manage(parent,close){
+    if(!status.enabled){button(parent,"Open from GitHub",()=>notice(tr("GitHub"),tr("GitHub integration is not configured")));return}
+    if(!status.connected){button(parent,"Connect GitHub",async()=>{if(await preserve())location.href="/api/experience/github/authorize"},"wide");return}
+    parent.append(E("p","",tr("Connected as")+" "+status.user.login));
+    for(const link of list()){
+      const row=E("div","workspaceRow");row.append(E("strong","",link.name+(link.id===workspace?" · "+tr("Current"):"")),E("span","",link.repository+" · "+link.branch));
+      button(row,"Open",async()=>{if(await preserve())nav(link.id,link.branch)},"plain");
+      button(row,"Remove",async()=>{if(link.id===workspace&&workspaceDirty())return notice(tr("Unsaved changes"),tr("Save or cancel current changes first."));if(!await ask(tr("Remove workspace"),tr("Remove this link? Repository files will not be deleted."),tr("Remove")))return;await request("unlink",{workspace:link.id},{});status.links=status.links.filter(l=>l.id!==link.id);if(workspace===link.id)nav(registry.find(w=>!w.deleted).id);else{close();workspaceOptions();manageWorkspaces()}},"danger");
+      parent.append(row)
+    }
+    button(parent,"Open from GitHub",()=>{close();openDialog(false)},"wide");
+    button(parent,"New GitHub Workspace",()=>{close();openDialog(true)},"wide");
+    button(parent,"Create repository on GitHub",()=>window.open("https://github.com/new","_blank","noopener,noreferrer"),"plain");
+    if(m)button(parent,"Copy to GitHub",()=>{close();openDialog(true,true)},"wide");
+    if(isGitHub()&&m)button(parent,"Copy to Astermio Cloud",()=>{close();copyCloud()},"wide");
+    button(parent,"Manage GitHub repository access",()=>{window.open(status.installUrl,"_blank","noopener,noreferrer")},"plain");
+    button(parent,"Disconnect GitHub",async()=>{if(!await preserve())return;await request("disconnect",{},{});nav(registry.find(w=>!w.deleted).id)},"plain")
+  }
+  async function openDialog(create,copy=false){
+    const {p,close}=panel(copy?"Copy to GitHub":create?"New GitHub Workspace":"Open from GitHub");
+    const repoInput=input(""),branchSelect=dropdown([],""),directory=input(".astermio"),workspaceName=input(copy?(name||registry.find(w=>w.id===workspace)?.name||"Workspace")+" copy":"");
+    repoInput.placeholder="owner/repository";p.append(field(tr("Repository"),repoInput));
+    const repositoryList=dropdown([["",tr("Choose an authorized repository")]],"");p.append(repositoryList);
+    request("repositories").then(r=>{for(const repo of r.repositories){const option=E("option","",repo.name+(repo.private?" · "+tr("Private"):" · "+tr("Public")));option.value=repo.name;repositoryList.append(option)}}).catch(e=>msg(e.message,true));
+    let chosen=null;
+    const branchField=field(tr("Branch"),branchSelect);const discovery=dropdown([["",tr("Select a workspace directory")]],"");let visibility=E("p","");
+    async function lookup(){
+      chosen=null;branchSelect.replaceChildren();discovery.replaceChildren(E("option","",tr("Select a workspace directory")));discovery.firstChild.value="";
+      const result=await request("repository",{repository:repoInput.value.trim()});
+      chosen=result.repository;visibility.textContent=(chosen.private?tr("Private"):tr("Public"))+" · "+(chosen.writable?tr("Writable"):tr("Read-only"));
+      for(const br of result.branches){const o=E("option","",br.name+(br.protected?" · "+tr("Protected"):""));o.value=br.name;branchSelect.append(o)}
+      branchSelect.value=chosen.defaultBranch;
+      if(!branchSelect.value&&branchSelect.options.length)branchSelect.selectedIndex=0;
+      if(!create)await discover()
+    }
+    async function discover(){if(!chosen||!branchSelect.value)return;const r=await request("discover",{repository:chosen.name,branch:branchSelect.value});discovery.replaceChildren();const placeholder=E("option","",tr("Select a workspace directory"));placeholder.value="";discovery.append(placeholder);for(const value of r.directories){const o=E("option","",value);o.value=value;discovery.append(o)}if(r.directories.length===1){directory.value=r.directories[0];discovery.value=directory.value}}
+    repositoryList.onchange=()=>{repoInput.value=repositoryList.value;lookup().catch(e=>msg(e.message,true))};
+    repoInput.oninput=()=>{chosen=null;visibility.textContent=""};
+    branchSelect.onchange=()=>{if(!create)discover().catch(e=>msg(e.message,true))};
+    discovery.onchange=()=>{if(discovery.value)directory.value=discovery.value};
+    button(p,"Load repository",lookup,"wide");
+    p.append(visibility,branchField);if(!create)p.append(discovery);p.append(field(tr("Workspace directory"),directory));if(create)p.append(field(tr("Workspace name"),workspaceName));
+    button(p,create?"Create Workspace":"Open Workspace",async()=>{
+      if(!chosen||!branchSelect.value)await lookup();
+      if(!chosen||!branchSelect.value)throw Error(tr("Select a branch"));
+      if(!await preserve())return;
+      if(create&&!chosen.writable)throw Error(tr("Repository is read-only"));
+      let confirmPublic=false;
+      if(create&&!chosen.private){confirmPublic=!!await ask(tr("Public repository"),tr("Workspace data will be publicly visible in Git history. Continue only if it is safe to publish."),tr("Publish to public repository"),true);if(!confirmPublic)return}
+      if(copy&&!await ask(tr("Copy saved workspace"),tr("Only the saved snapshot will be copied. Any unsaved draft remains in its original workspace."),tr("Copy")))return;
+      const snapshot=copy?await api("workspace"):undefined;
+      const result=await request("link",{}, {repository:chosen.name,branch:branchSelect.value,directory:directory.value.trim(),name:workspaceName.value.trim(),create,confirmPublic,snapshot:copy?{model:snapshot.model,layouts:snapshot.layouts}:undefined});
+      close();nav(result.link.id,result.branch)
+    },"primary wide")
+  }
+  async function copyCloud(){
+    if(!isGitHub()||!m||!await preserve())return;
+    const newName=await appDialog({title:tr("Copy to Astermio Cloud"),value:(name||current().name)+" copy",confirmText:tr("Copy")});
+    if(!newName)return;
+    if(!await ask(tr("Copy to Astermio Cloud"),tr("The saved workspace will be copied to this deployment’s cloud storage. The original repository is unchanged."),tr("Copy")))return;
+    const result=await call("copy-cloud",{name:newName,confirmCloud:true});nav(result.id)
+  }
+  async function tools(){
+    if(!isGitHub()||!guard())return;
+    const {p,close}=panel("GitHub");
+    p.append(E("p","",current().repository+" · "+branch+(commit?" · "+commit.slice(0,7):"")));
+    p.append(E("p","",publicRepo?tr("Public repository"):tr("Private repository")));
+    const r=await call("branches"),choose=dropdown(r.branches.map(b=>[b.name,b.name+(b.protected?" · "+tr("Protected"):"")]),branch);
+    p.append(field(tr("Branch"),choose));
+    button(p,"Switch branch",async()=>{close();await changeBranch(choose.value)},"wide");
+    if(writable){
+      button(p,"Rename Workspace",async()=>{close();if(workspaceDirty())return notice(tr("Unsaved changes"),tr("Save or cancel current changes first."));
+        const next=await appDialog({title:tr("Rename workspace"),value:name,confirmText:tr("Commit")});if(!next||next===name)return;
+        const updated=await call("rename",{name:next});installServer(updated);await getLayout();await init();workspaceOptions();render();msg(tr("Workspace committed"))
+      },"wide");
+      button(p,"Create branch",async()=>{close();const target=await appDialog({title:tr("Create branch"),value:"",placeholder:"feature/workspace-update",confirmText:tr("Create")});if(!target||!await preserve())return;await call("create-branch",{name:target});await call("remember-branch",{branch:target});nav(workspace,target)},"wide");
+      button(p,"Review & Commit",async()=>{close();await save(true)},"wide").disabled=!workspaceDirty();
+      if(conflicted&&workspaceDirty())button(p,"Commit draft to new branch",async()=>{close();if(formDirty)return notice(tr("Invalid field"),tr("Correct invalid fields before saving"));
+        const target=await appDialog({title:tr("Commit draft to new branch"),message:tr("Create a branch from the draft’s original revision. Remote changes on the current branch are not overwritten."),value:"astermio/draft-"+Date.now(),confirmText:tr("Create Branch & Commit")});if(!target)return;
+        const layouts={};for(const [k,st] of layoutCache){const [v,s]=JSON.parse(k);if(m.views.some(x=>x.id===v)&&(!s||unit(s)))layouts[k]=pack(st.data,m)}
+        saving=true;layoutButtons();try{await call("create-branch",{name:target,baseVersion:version});const r=await request("workspace",{workspace,branch:target},{model:clone(m),layouts,version,message:"Save draft to working branch"});installServer(r);await clearDraft();try{await call("remember-branch",{branch:target})}catch{}nav(workspace,target)}finally{saving=false;layoutButtons()}
+      },"wide");
+      const toggle=E("label","");const cb=E("input");cb.type="checkbox";cb.checked=review||wl("githubReview",false);cb.onchange=()=>{review=cb.checked;wr("githubReview",review)};toggle.append(cb,document.createTextNode(" "+tr("Always review before commit")));p.append(toggle);
+      button(p,"Create Pull Request",async()=>{close();if(workspaceDirty()){await notice(tr("Unsaved changes"),tr("Save or cancel current changes first."));return}
+        const targets=r.branches.filter(b=>b.name!==branch);if(!targets.length)return notice(tr("GitHub"),tr("Create a branch first"));
+        const base=await appDialog({title:tr("Create Pull Request"),value:targets.some(b=>b.name===r.defaultBranch)?r.defaultBranch:targets[0].name,choices:targets.map(b=>[b.name,b.name]),fieldLabel:tr("Target branch"),confirmText:tr("Continue")});if(!base)return;
+        const title=await appDialog({title:tr("Pull request title"),value:"Update workspace",confirmText:tr("Continue")});if(!title)return;
+        const description=await appDialog({title:tr("Pull request description"),value:"Update Astermio workspace.",confirmText:tr("Create"),maxLength:2000});if(description===null)return;
+        const result=await call("create-pr",{base,title,description});const ready=panel("Pull Request");ready.p.append(E("p","","#"+result.pullRequest.number+" "+result.pullRequest.title));button(ready.p,"Open in GitHub",()=>window.open(result.pullRequest.url,"_blank","noopener,noreferrer"),"primary wide")
+      },"wide")
+    }
+    try{const prs=await call("pull-requests");for(const pr of prs.pullRequests){button(p,"#"+pr.number+" "+pr.title+" · "+(pr.merged?"Merged":pr.state==="closed"?"Closed":pr.draft?"Draft":"Open"),()=>window.open(pr.url,"_blank","noopener,noreferrer"),"wide")}}catch{}
+    button(p,"Commit History",async()=>{close();const history=await call("history");const dialog=panel("Commit History");for(const c of history.commits){button(dialog.p,c.sha.slice(0,7)+" · "+c.message.split("\n")[0],()=>window.open(c.url,"_blank","noopener,noreferrer"),"wide")}},"wide");
+    if(writable)button(p,"Delete Workspace Data",async()=>{close();if(workspaceDirty())return notice(tr("Unsaved changes"),tr("Save or cancel current changes first."));
+      const confirm=await appDialog({title:tr("Delete Workspace Data"),message:tr("This commits deletion of the workspace files on the current branch. The repository and its history remain. Type the workspace name to confirm."),value:"",placeholder:name,expected:name,confirmText:tr("Delete"),danger:true});if(confirm!==name)return;
+      await call("delete-data",{confirm,version});nav(registry.find(w=>!w.deleted).id)
+    },"danger wide");
+    button(p,"Open in GitHub",()=>window.open("https://github.com/"+current().repository+"/tree/"+branch.split("/").map(encodeURIComponent).join("/")+"/"+current().directory.split("/").map(encodeURIComponent).join("/"),"_blank","noopener,noreferrer"),"wide")
+  }
+  async function protectedSave(snapshot,message){
+    const target=await appDialog({title:tr("Create working branch"),message:tr("GitHub rejected a direct commit. Keep your changes and commit them on a new branch instead."),value:"astermio/workspace-"+Date.now(),confirmText:tr("Create Branch & Commit")});
+    if(!target)return false;
+    await call("create-branch",{name:target});
+    const r=await request("workspace",{workspace,branch:target},{...snapshot,version,message});
+    installServer(r);await clearDraft();
+    // The commit already succeeded; failure to record a preference must not retry it.
+    try{await call("remember-branch",{branch:target})}catch{}
+    nav(workspace,target);return true
+  }
+  function summary(snapshot){
+    const rows=[];
+    for(const [kind,label] of [["units","Unit"],["relations","Relation"],["schemas","Type"],["views","View"]]){
+      const prev=new Map(savedModel[kind].map(x=>[x.id,x])),next=new Map(snapshot.model[kind].map(x=>[x.id,x]));
+      for(const id of new Set([...prev.keys(),...next.keys()])){const a=prev.get(id),b=next.get(id);if(!layoutEqual(a,b))rows.push((!a?"+ ":!b?"− ":"~ ")+label+": "+(b?.name||a?.name||id))}
+    }
+    for(const [k,st] of layoutCache)if(!layoutEqual(st.data,st.saved))rows.push("~ Layout: "+JSON.parse(k).join(" / "));
+    return rows
+  }
+  async function message(snapshot,force){
+    const rows=summary(snapshot),headline="Update workspace ("+rows.length+" changes)";
+    if(!force&&!wl("githubReview",false))return headline;
+    return appDialog({title:tr("Review & Commit"),message:tr("Commit to")+" "+branch+"\n\n"+rows.slice(0,30).join("\n")+(rows.length>30?"\n…":""),value:headline,confirmText:tr("Commit"),maxLength:200})
+  }
+  return {init,list,current,isGitHub,request,call,workspaceApi,install,nav,preserve,manage,tools,message,protectedSave,updateHeader,get branch(){return branch},get writable(){return writable},get name(){return name},get connected(){return status.connected},get enabled(){return status.enabled}};
+}
