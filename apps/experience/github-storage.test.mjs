@@ -110,7 +110,9 @@ const DATA={
 };
 const configured={...env,DATA};
 const realFetch=globalThis.fetch;
-globalThis.fetch=async (raw,init)=>{
+globalThis.fetch=async function(raw,init){
+ assert(this===undefined,"fetch must not be invoked with the storage instance as receiver");
+ assert.equal(init.headers["User-Agent"],"Astermio");
  const url=new URL(raw);
  if(url.hostname==="github.com"&&url.pathname==="/login/oauth/access_token"){assert(init.body.get("code_verifier"));return reply({access_token:"synthetic-user-token",expires_in:3600})}
  if(url.pathname==="/user")return reply({id:identity,login:"example-user-"+identity});

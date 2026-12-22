@@ -10,10 +10,10 @@ const fileContent=s=>base64(utf8.encode(s));
 const repoName=s=>{if(typeof s!=="string"||!/^[-\w.]+\/[-\w.]+$/.test(s)||s.split("/").some(p=>p==="."||p===".."))fail("Enter owner/repository",422);return s};
 const branchName=s=>{if(typeof s!=="string"||!s||s.length>250||s.startsWith("-")||s.startsWith("/")||s.endsWith("/")||s.endsWith(".")||s.includes("..")||s.includes("@{")||/[\s~^:?*\[\\\x00-\x1f]/.test(s)||s.split("/").some(p=>!p||p.startsWith(".")||p.endsWith(".lock")))fail("Invalid branch name",422);return s};
 export class GitHubStorage {
-  constructor(token,fetcher=fetch){this.token=token;this.fetcher=fetcher}
+  constructor(token,fetcher=fetch){this.token=token;this.fetcher=(...args)=>fetcher(...args)}
   async request(path,body,anonymous=false,method){
     const response=await this.fetcher("https://api.github.com"+path,{method:method||(body===undefined?"GET":"POST"),headers:{
-      Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",
+      Accept:"application/vnd.github+json","User-Agent":"Astermio","X-GitHub-Api-Version":"2022-11-28",
       ...(anonymous?{}:{Authorization:"Bearer "+this.token}),...(body===undefined?{}:{"Content-Type":"application/json"})},
       ...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:"error"});
     let result;try{result=await response.json()}catch{fail("GitHub returned an invalid response",502)}

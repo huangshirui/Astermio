@@ -37,7 +37,8 @@ const linkFor=(links,id)=>{const l=links.find(x=>x.id===id);if(!l)throw new GitH
 export async function githubEndpoint(req,env,validateSnapshot,copyToCloud){
   const validate=snapshot=>{try{validateSnapshot(snapshot)}catch(e){throw new GitHubError(e.message,422)}};
   const url=new URL(req.url),action=url.pathname.slice(PREFIX.length);
-  const method=req.method,fetcher=fetch;
+  const method=req.method,fetcher=(...args)=>fetch(...args);
+  let stage="";
   try{
     if(action==="status"&&method==="GET"){
       if(!enabled(env))return json({enabled:false,connected:false,links:[]});
@@ -54,15 +55,19 @@ export async function githubEndpoint(req,env,validateSnapshot,copyToCloud){
     if(action==="callback"&&method==="GET"){
       const state=url.searchParams.get("state"),code=url.searchParams.get("code");
       if(!idOk(state)||state!==readCookie(req,OAUTH)||!code)throw new GitHubError("Invalid authorization state",400);
+      stage="state lookup";
       const obj=await env.DATA.get(stateKey(state)),d=obj&&await unseal(env,await obj.json());
       if(!d||d.expires<=Date.now())throw new GitHubError("Authorization expired; reconnect",400);
       await env.DATA.delete(stateKey(state));
-      const tokenResponse=await fetcher("https://github.com/login/oauth/access_token",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.GITHUB_CLIENT_ID,client_secret:env.GITHUB_CLIENT_SECRET,code,redirect_uri:url.origin+PREFIX+"callback",code_verifier:d.verifier}),redirect:"error"});
+      stage="token exchange";
+      const tokenResponse=await fetcher("https://github.com/login/oauth/access_token",{method:"POST",headers:{Accept:"application/json","User-Agent":"Astermio","Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.GITHUB_CLIENT_ID,client_secret:env.GITHUB_CLIENT_SECRET,code,redirect_uri:url.origin+PREFIX+"callback",code_verifier:d.verifier}),redirect:"error"});
       const t=await tokenResponse.json();
       if(!tokenResponse.ok||!t.access_token)throw new GitHubError("GitHub authorization failed",401);
+      stage="identity lookup";
       const user=await new GitHubStorage(t.access_token,fetcher).request("/user");
       if(!Number.isSafeInteger(user.id)||typeof user.login!=="string")throw new GitHubError("GitHub identity unavailable",401);
       // Never return a GitHub token to the browser. Reauthorization is required after expiry.
+      stage="session storage";
       const id=random(),age=Math.min(28800,t.expires_in||28800);
       await env.DATA.put(sessionKey(id),JSON.stringify(await seal(env,{token:t.access_token,user:{id:user.id,login:user.login},expires:Date.now()+age*1000})),{onlyIf:{etagDoesNotMatch:"*"}});
       const prior=readCookie(req,SESSION);if(idOk(prior))await env.DATA.delete(sessionKey(prior));
@@ -139,5 +144,5 @@ export async function githubEndpoint(req,env,validateSnapshot,copyToCloud){
       return json({commits:list.map(c=>({sha:c.sha,message:c.commit.message,date:c.commit.author?.date,url:c.html_url}))})
     }
     return json({error:"Not found"},404)
-  }catch(e){return json({error:e instanceof GitHubError?e.message:"GitHub workspace operation failed"},e instanceof GitHubError?e.status:500)}
+  }catch(e){return json({error:e instanceof GitHubError?e.message:stage?"GitHub authorization failed during "+stage+"; reconnect":"GitHub workspace operation failed"},e instanceof GitHubError?e.status:500)}
 }
