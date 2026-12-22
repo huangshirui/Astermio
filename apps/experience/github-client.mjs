@@ -21,6 +21,7 @@ export function createGitHubClient(localOnly=false){
     const snapshot=await call("workspace");await cache(snapshot);return snapshot
   }
   async function init(){if(!localOnly)try{status=await request("status")}catch{}if(isGitHub())branch=branch||current().branch;else branch="";updateHeader()}
+  function resume(){const url=new URL(location.href);if(!["connected","installed"].includes(url.searchParams.get("github")))return;for(const key of ["github","installation_id","setup_action","state"])url.searchParams.delete(key);history.replaceState(null,"",url.href);manageWorkspaces()}
   function list(){return status.links.map(l=>({...l,deleted:false,github:true}))}
   function updateHeader(){const b=$("githubTools");if(!b)return;b.hidden=!isGitHub();b.textContent="⑂ "+(branch||"");b.title=tr("GitHub branch and collaboration");b.setAttribute("aria-label",b.title);}
   function install(r){writable=!!r.writable;publicRepo=!!r.public;name=r.name||current()?.name||"";commit=r.head||"";if(current())current().name=name;updateHeader();workspaceOptions()}
@@ -39,6 +40,13 @@ export function createGitHubClient(localOnly=false){
     if(!status.enabled){button(parent,"Open from GitHub",()=>notice(tr("GitHub"),tr("GitHub integration is not configured")));return}
     if(!status.connected){button(parent,"Connect GitHub",async()=>{if(await preserve())location.href="/api/experience/github/authorize"},"wide");return}
     parent.append(E("p","",tr("Connected as")+" "+status.user.login));
+    const access=E("div"),accessNote=E("p","","");access.append(accessNote);parent.append(access);
+    let accessChecking=false;
+    const checkAccess=async()=>{if(accessChecking||!parent.isConnected)return;accessChecking=true;try{const r=await request("repositories");accessNote.textContent=r.repositories.length?"":tr("Authorize repositories to open or create GitHub workspaces.");access.hidden=!!r.repositories.length}catch(e){accessNote.textContent=e.message;access.hidden=false}finally{accessChecking=false}};
+    button(access,"Authorize repositories",()=>{window.open(status.installUrl,"_blank","noopener,noreferrer")}, "wide");
+    button(access,"Refresh repositories",checkAccess,"plain");
+    const refreshAccess=()=>{if(!parent.isConnected){window.removeEventListener("focus",refreshAccess);return}checkAccess()};
+    window.addEventListener("focus",refreshAccess);access.hidden=true;checkAccess();
     for(const link of list()){
       const row=E("div","workspaceRow");row.append(E("strong","",link.name+(link.id===workspace?" · "+tr("Current"):"")),E("span","",link.repository+" · "+link.branch));
       button(row,"Open",async()=>{if(await preserve())nav(link.id,link.branch)},"plain");
@@ -56,29 +64,47 @@ export function createGitHubClient(localOnly=false){
   async function openDialog(create,copy=false){
     const {p,close}=panel(copy?"Copy to GitHub":create?"New GitHub Workspace":"Open from GitHub");
     const repoInput=input(""),branchSelect=dropdown([],""),directory=input(".astermio"),workspaceName=input(copy?(name||registry.find(w=>w.id===workspace)?.name||"Workspace")+" copy":"");
-    repoInput.placeholder="owner/repository";p.append(field(tr("Repository"),repoInput));
-    const repositoryList=dropdown([["",tr("Choose an authorized repository")]],"");p.append(repositoryList);
-    request("repositories").then(r=>{for(const repo of r.repositories){const option=E("option","",repo.name+(repo.private?" · "+tr("Private"):" · "+tr("Public")));option.value=repo.name;repositoryList.append(option)}}).catch(e=>msg(e.message,true));
-    let chosen=null;
-    const branchField=field(tr("Branch"),branchSelect);const discovery=dropdown([["",tr("Select a workspace directory")]],"");let visibility=E("p","");
-    async function lookup(){
-      chosen=null;branchSelect.replaceChildren();discovery.replaceChildren(E("option","",tr("Select a workspace directory")));discovery.firstChild.value="";
-      const result=await request("repository",{repository:repoInput.value.trim()});
-      chosen=result.repository;visibility.textContent=(chosen.private?tr("Private"):tr("Public"))+" · "+(chosen.writable?tr("Writable"):tr("Read-only"));
-      for(const br of result.branches){const o=E("option","",br.name+(br.protected?" · "+tr("Protected"):""));o.value=br.name;branchSelect.append(o)}
-      branchSelect.value=chosen.defaultBranch;
-      if(!branchSelect.value&&branchSelect.options.length)branchSelect.selectedIndex=0;
-      if(!create)await discover()
+    const search=input(""),repoList=E("div","githubRepoList"),repoNote=E("p","",""),pick=E("div"),manual=E("div");
+    search.placeholder=tr("Search repositories");search.setAttribute("aria-label",tr("Search repositories"));
+    repoList.style.cssText="max-height:190px;overflow:auto;display:flex;flex-direction:column;gap:4px";
+    pick.append(field(tr("Repository"),search),repoNote,repoList);
+    const access=E("div");pick.append(access);
+    button(access,"Authorize repositories",()=>window.open(status.installUrl,"_blank","noopener,noreferrer"),"plain");
+    button(access,"Refresh repositories",refresh,"plain");
+    access.hidden=true;
+    repoInput.placeholder="owner/repository";manual.append(field(tr("Public repository address"),repoInput));manual.hidden=true;
+    p.append(pick,manual);
+    const toggle=button(p,"Enter public repository address",()=>{manual.hidden=!manual.hidden;pick.hidden=!manual.hidden;toggle.textContent=tr(manual.hidden?"Enter public repository address":"Choose an authorized repository");resetSelection();if(!manual.hidden)repoInput.focus();else{search.focus();renderRepos()}},"plain");
+    let chosen=null,requested="",repos=[],repoSeq=0,dirSeq=0,loadingRepos=false,submit;
+    const branchField=field(tr("Branch"),branchSelect),discovery=dropdown([["",tr("Select a workspace directory")]],""),visibility=E("p",""),selectionNote=E("p","");
+    function updateSubmit(){if(submit)submit.disabled=!chosen||!branchSelect.value||(create&&!chosen.writable)}
+    function resetSelection(){repoSeq++;dirSeq++;chosen=null;requested="";branchSelect.replaceChildren();discovery.replaceChildren(new Option(tr("Select a workspace directory"),""));visibility.textContent="";selectionNote.textContent="";branchSelect.disabled=true;discovery.disabled=true;directory.value=".astermio";updateSubmit()}
+    function renderRepos(){
+      repoList.replaceChildren();const q=search.value.trim().toLowerCase(),matches=repos.filter(r=>r.name.toLowerCase().includes(q));
+      if(!loadingRepos)repoNote.textContent=repos.length?matches.length?"":tr("No matching repositories"):tr("No authorized repositories. Authorize repositories on GitHub, then return here.");
+      for(const repo of matches){const b=button(repoList,repo.name+" · "+tr(repo.private?"Private":"Public"),()=>lookup(repo.name), "wide");b.style.cssText="text-align:left;white-space:normal;overflow-wrap:anywhere";b.setAttribute("aria-pressed",String(requested===repo.name));}
     }
-    async function discover(){if(!chosen||!branchSelect.value)return;const r=await request("discover",{repository:chosen.name,branch:branchSelect.value});discovery.replaceChildren();const placeholder=E("option","",tr("Select a workspace directory"));placeholder.value="";discovery.append(placeholder);for(const value of r.directories){const o=E("option","",value);o.value=value;discovery.append(o)}if(r.directories.length===1){directory.value=r.directories[0];discovery.value=directory.value}}
-    repositoryList.onchange=()=>{repoInput.value=repositoryList.value;lookup().catch(e=>msg(e.message,true))};
-    repoInput.oninput=()=>{chosen=null;visibility.textContent=""};
-    branchSelect.onchange=()=>{if(!create)discover().catch(e=>msg(e.message,true))};
-    discovery.onchange=()=>{if(discovery.value)directory.value=discovery.value};
-    button(p,"Load repository",lookup,"wide");
-    p.append(visibility,branchField);if(!create)p.append(discovery);p.append(field(tr("Workspace directory"),directory));if(create)p.append(field(tr("Workspace name"),workspaceName));
-    button(p,create?"Create Workspace":"Open Workspace",async()=>{
-      if(!chosen||!branchSelect.value)await lookup();
+    async function refresh(){if(loadingRepos||!p.isConnected)return;loadingRepos=true;repoNote.textContent=tr("Loading repositories…");try{const r=await request("repositories");repos=r.repositories.sort((a,b)=>a.name.localeCompare(b.name));access.hidden=false;loadingRepos=false;renderRepos()}catch(e){loadingRepos=false;repoNote.textContent=e.message;access.hidden=false}}
+    function onFocus(){if(!p.isConnected){window.removeEventListener("focus",onFocus);return}refresh()}
+    window.addEventListener("focus",onFocus);
+    search.oninput=renderRepos;
+    async function lookup(repository){
+      resetSelection();const seq=repoSeq;requested=repository.trim();renderRepos();selectionNote.textContent=tr("Loading repository…");
+      try{
+        const result=await request("repository",{repository:requested});if(seq!==repoSeq)return;
+        chosen=result.repository;visibility.textContent=chosen.name+" · "+tr(chosen.private?"Private":"Public")+" · "+tr(chosen.writable?"Writable":"Read-only");
+        for(const br of result.branches)branchSelect.append(new Option(br.name+(br.protected?" · "+tr("Protected"):""),br.name));
+        branchSelect.value=chosen.defaultBranch;if(!branchSelect.value&&branchSelect.options.length)branchSelect.selectedIndex=0;
+        branchSelect.disabled=!branchSelect.options.length;selectionNote.textContent=branchSelect.options.length?"":tr("No branches found");updateSubmit();
+        if(!create)await discover()
+      }catch(e){if(seq===repoSeq){chosen=null;selectionNote.textContent=e.message;updateSubmit()}}
+    }
+    async function discover(){const seq=++dirSeq;if(!chosen||!branchSelect.value)return;discovery.disabled=true;discovery.replaceChildren(new Option(tr("Select a workspace directory"),""));directory.value=".astermio";try{const r=await request("discover",{repository:chosen.name,branch:branchSelect.value});if(seq!==dirSeq)return;for(const value of r.directories)discovery.append(new Option(value,value));if(r.directories.length===1){directory.value=r.directories[0];discovery.value=directory.value}discovery.disabled=!r.directories.length;selectionNote.textContent=r.directories.length?"":tr("No workspace directories found")}catch(e){if(seq===dirSeq)selectionNote.textContent=e.message}}
+    repoInput.oninput=resetSelection;repoInput.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();lookup(repoInput.value)}};
+    button(manual,"Load repository",()=>lookup(repoInput.value),"wide");
+    branchSelect.onchange=()=>{updateSubmit();if(!create)discover()};discovery.onchange=()=>{if(discovery.value)directory.value=discovery.value};
+    p.append(visibility,selectionNote,branchField);if(!create)p.append(discovery);p.append(field(tr("Workspace directory"),directory));if(create)p.append(field(tr("Workspace name"),workspaceName));
+    submit=button(p,create?"Create Workspace":"Open Workspace",async()=>{
       if(!chosen||!branchSelect.value)throw Error(tr("Select a branch"));
       if(!await preserve())return;
       if(create&&!chosen.writable)throw Error(tr("Repository is read-only"));
@@ -88,7 +114,7 @@ export function createGitHubClient(localOnly=false){
       const snapshot=copy?await api("workspace"):undefined;
       const result=await request("link",{}, {repository:chosen.name,branch:branchSelect.value,directory:directory.value.trim(),name:workspaceName.value.trim(),create,confirmPublic,snapshot:copy?{model:snapshot.model,layouts:snapshot.layouts}:undefined});
       close();nav(result.link.id,result.branch)
-    },"primary wide")
+    },"primary wide");resetSelection();refresh()
   }
   async function copyCloud(){
     if(!isGitHub()||!m||!await preserve())return;
@@ -158,5 +184,5 @@ export function createGitHubClient(localOnly=false){
     if(!force&&!wl("githubReview",false))return headline;
     return appDialog({title:tr("Review & Commit"),message:tr("Commit to")+" "+branch+"\n\n"+rows.slice(0,30).join("\n")+(rows.length>30?"\n…":""),value:headline,confirmText:tr("Commit"),maxLength:200})
   }
-  return {init,list,current,isGitHub,request,call,workspaceApi,install,nav,preserve,manage,tools,message,protectedSave,updateHeader,get branch(){return branch},get writable(){return writable},get name(){return name},get connected(){return status.connected},get enabled(){return status.enabled}};
+  return {init,resume,list,current,isGitHub,request,call,workspaceApi,install,nav,preserve,manage,tools,message,protectedSave,updateHeader,get branch(){return branch},get writable(){return writable},get name(){return name},get connected(){return status.connected},get enabled(){return status.enabled}};
 }
