@@ -89,3 +89,13 @@ Astermio 拥有：
 - 其他监控系统：Metrics / Logs / Alerts / Incidents。
 
 Astermio 连接和投影这些事实，而不是复制并取代所有外部系统。
+
+## 6. Experience Workspace storage adapters
+
+The Experience Workbench's Save/Reload port accepts a complete validated
+Model + Layout snapshot and an opaque revision. Astermio Cloud retains the
+atomic object representation; the optional GitHub adapter serializes the
+same snapshot into deterministic multi-file repository data, using Git
+revision/branch semantics. The rest of the editor does not depend on the
+repository file layout. See [GitHub workspace storage v1](github-workspace-storage-v1.md)
+for the current Experience-specific contract and authorization boundary.

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Astermio Experience GitHub storage v1 file schemas",
+  "$ref": "#/$defs/manifest",
+  "$defs": {
+    "id": {"type":"string","minLength":1},
+    "properties": {"type":"object","additionalProperties":{"type":"string"}},
+    "manifest": {
+      "type":"object",
+      "required":["storageVersion","name","model","viewOrder"],
+      "properties":{
+        "storageVersion":{"const":1},
+        "name":{"type":"string","minLength":1},
+        "model":{"type":"object","required":["formatVersion"],"properties":{"formatVersion":{"const":3}}},
+        "viewOrder":{"type":"array","items":{"$ref":"#/$defs/id"},"uniqueItems":true}
+      }
+    },
+    "unit": {
+      "type":"object","required":["id","name","type","parentId","properties"],
+      "properties":{
+        "id":{"$ref":"#/$defs/id"},"name":{"$ref":"#/$defs/id"},
+        "type":{"$ref":"#/$defs/id"},"parentId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},
+        "properties":{"$ref":"#/$defs/properties"},
+        "defaultColor":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},
+        "notes":false
+      }
+    },
+    "relations":{
+      "type":"array","items":{
+        "type":"object","required":["id","from","to","type","properties"],
+        "properties":{"id":{"$ref":"#/$defs/id"},"from":{"$ref":"#/$defs/id"},"to":{"$ref":"#/$defs/id"},"type":{"$ref":"#/$defs/id"},"properties":{"$ref":"#/$defs/properties"}}
+      }
+    },
+    "type":{
+      "type":"object","required":["id","fields"],
+      "properties":{"id":{"$ref":"#/$defs/id"},"fields":{"type":"object","additionalProperties":{"type":"object","required":["type"],"properties":{"type":{"const":"Text"}}}},"defaultColor":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"}}
+    },
+    "view":{
+      "type":"object","required":["id","name","types","relations","relatedOnly"],
+      "properties":{"id":{"$ref":"#/$defs/id"},"name":{"$ref":"#/$defs/id"},"types":{"type":"array","items":{"$ref":"#/$defs/id"}},"relations":{"type":"array","items":{"$ref":"#/$defs/id"}},"relatedOnly":{"type":"boolean"}}
+    },
+    "layout":{
+      "type":"object","required":["formatVersion","frames","edges"],
+      "properties":{"formatVersion":{"const":3},"frames":{"type":"object","additionalProperties":{"type":"object"}},"edges":{"type":"object","additionalProperties":{"type":"object"}}}
+    }
+  }
+}

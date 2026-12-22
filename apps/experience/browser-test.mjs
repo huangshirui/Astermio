@@ -9,9 +9,16 @@ import { createServer as createTcpServer } from 'node:net';
 
 const executable=process.env.CHROME_BIN||['google-chrome','chromium','chromium-browser'].find(x=>spawnSync('which',[x],{stdio:'ignore'}).status===0);
 if(!executable){if(process.env.CI)throw Error('Chromium required in CI');console.log('Browser check skipped: no Chromium');process.exit(0)}
-const store=new Map();let counter=0,failNextPut=false;
+const store=new Map();let counter=0,failNextPut=false,ghConnected=false,ghRepos=false,ghEnabled=false;
 const DATA={async get(k){const o=store.get(k);return o?{etag:o.etag,json:async()=>JSON.parse(o.body)}:null},async put(k,body,{onlyIf}){if(k==="workspace-v1.json"&&failNextPut){failNextPut=false;throw Error("Synthetic save failure")}const o=store.get(k);if(onlyIf.etagMatches!==undefined&&onlyIf.etagMatches!==o?.etag||onlyIf.etagDoesNotMatch==='*'&&o)return null;const next={etag:String(++counter),body};store.set(k,next);return next}};
-const server=createServer(async(req,res)=>{try{const chunks=[];for await(const chunk of req)chunks.push(chunk);const r=await worker.fetch(new Request('http://127.0.0.1:'+server.address().port+req.url,{method:req.method,headers:req.headers,...(chunks.length?{body:Buffer.concat(chunks)}:{})}),{DATA,WORKSPACE_ATOMIC_ONLY:"true"});res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()))}catch(e){res.writeHead(500);res.end(String(e))}});
+const server=createServer(async(req,res)=>{try{
+ if((ghEnabled||ghConnected)&&req.url.startsWith("/api/experience/github/")){
+  const path=new URL(req.url,"http://example.test").pathname.split("/").pop();
+  const repo={name:"example/project-alpha",private:true,writable:true,defaultBranch:"main",id:1},other={...repo,name:"example/project-beta",private:false,id:2};
+  const data=path==="status"?{enabled:true,connected:ghConnected,user:ghConnected?{id:1,login:"example-user"}:undefined,links:ghConnected?[{id:"gh-test",name:"Test",repository:"example/very-long-repository-name-for-browser-regression",branch:"main",directory:".astermio"}]:[],installUrl:"https://example.test/install"}:path==="repositories"?{repositories:ghRepos?[repo,other]:[]}:path==="repository"?{repository:repo,branches:[{name:"main"},{name:"develop"}]}:path==="discover"?{directories:["docs/workspace"]}:null;
+  if(data){res.writeHead(200,{"Content-Type":"application/json","Cache-Control":"no-store"});res.end(JSON.stringify(data));return}
+ }
+ const chunks=[];for await(const chunk of req)chunks.push(chunk);const r=await worker.fetch(new Request('http://127.0.0.1:'+server.address().port+req.url,{method:req.method,headers:req.headers,...(chunks.length?{body:Buffer.concat(chunks)}:{})}),{DATA,WORKSPACE_ATOMIC_ONLY:"true"});res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()))}catch(e){res.writeHead(500);res.end(String(e))}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const portProbe=createTcpServer();await new Promise(r=>portProbe.listen(0,'127.0.0.1',r));const port=portProbe.address().port;await new Promise(r=>portProbe.close(r));
 const profile=await mkdtemp(join(tmpdir(),'astermio-ui-'));const chrome=spawn(executable,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-first-run','--no-default-browser-check','--disable-background-networking','--window-size=1440,900','--remote-debugging-address=127.0.0.1','--remote-debugging-port='+port,'--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});let chromeLogs='';chrome.stderr.on('data',d=>{chromeLogs=(chromeLogs+d).slice(-12000)});chrome.on('error',e=>{chromeLogs+=e.message});
@@ -25,8 +32,15 @@ try{
  const click=selector=>ev('document.querySelector('+JSON.stringify(selector)+').click()');
  const textClick=(selector,text)=>ev('[...document.querySelectorAll('+JSON.stringify(selector)+')].find(e=>e.textContent.trim()==='+JSON.stringify(text)+').click()');
  await cmd('Runtime.enable');await cmd('Page.enable');await cmd('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/?workspace=example'});
- await wait(`!!document.querySelector('[data-frame="primary:product"]')`,'load initial canvas');
+ try{await wait(`!!document.querySelector('[data-frame="primary:product"]')`,'load initial canvas');}catch(e){throw Error(e.message+' · status: '+await ev('document.querySelector("#status")?.textContent')+' · JS errors: '+errors.join(' | '))}
  assert.equal(await ev('document.querySelector("#inspector").hidden'),true);
+ // Optional GitHub adapter must not change the default cloud toolbar or require sign-in.
+ assert.equal(await ev('document.querySelector("#githubTools").hidden'),true);
+ await click('#manageWorkspaces');
+ await wait('!!document.querySelector(".workspaceDialog")','workspace manager');
+ assert.equal(await ev('document.querySelector(".workspaceDialog").textContent.includes("Astermio Cloud")&&document.querySelector(".workspaceDialog").textContent.includes("GitHub integration is not configured")'),true);
+ await click('.workspaceDialog button[aria-label="Close workspace manager"]');
+ assert.equal(await ev('!document.querySelector(".workspaceDialog")'),true);
  const missingTips='[...document.querySelectorAll(".node button")].filter(b=>!b.title.trim()||!b.getAttribute("aria-label")?.trim()).map(b=>b.textContent)';
  assert.deepEqual(await ev(missingTips),[]);
  assert.equal(await ev('document.querySelector("[data-unit=product] .drill").title'),'Drill down into Example Platform');
@@ -199,6 +213,30 @@ try{
  await textClick('#renderer button','Table');await wait('!!document.querySelector("#work table")','table renderer');await textClick('#renderer button','Tree');await wait('!!document.querySelector("#work details")','tree renderer');await textClick('#renderer button','Canvas');await wait('!!document.querySelector("#work .canvas")','canvas renderer');
  await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await wait('innerWidth<=760','narrow viewport');await selectFrame('primary:activity');await wait('!document.querySelector("#inspector").hidden','mobile inspector');await openGraph();await wait('!document.querySelector("#graphPanel").hidden&&!!document.querySelector("[data-graph-unit=title]")','graph spans Workspace beyond active drill-down');assert.equal(await ev('Math.round(document.querySelector("#graphPanel").getBoundingClientRect().width)===innerWidth&&getComputedStyle(document.querySelector("#graphPanel")).position==="fixed"'),true,"mobile Graph fullscreen");await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');await cmd('Emulation.clearDeviceMetricsOverride');
  await click('#mode');await selectFrame('primary:activity');await chooseInspectorTab('Unit');await ev('(()=>{const e=document.querySelector("#inspector input");e.value="Discard this";e.dispatchEvent(new Event("input",{bubbles:true}))})()');await ev('document.querySelector("#workspace").value="verinasci";document.querySelector("#workspace").dispatchEvent(new Event("change",{bubbles:true}))');await wait('!!document.querySelector(".appDialog")','dirty switch confirmation');await textClick('.appDialog button','Cancel');assert.equal(await ev('document.querySelector("#workspace").value'),"example");await ev('document.querySelector("#workspace").value="verinasci";document.querySelector("#workspace").dispatchEvent(new Event("change",{bubbles:true}))');await textClick('.appDialog button','Discard & Switch');await wait('location.search.includes("verinasci") && document.querySelector("#count").textContent.startsWith("0 Units")','isolated workspace switch');
+ // Real browser: first OAuth return resumes the manager, empty permissions are
+ // explained; after installation a focus refresh loads the searchable repo list.
+ ghEnabled=true;const disconnectedOrigin=await ev("performance.timeOrigin");await cmd("Page.navigate",{url:"http://127.0.0.1:"+server.address().port+"/?workspace=example"});
+ await wait('performance.timeOrigin!=='+disconnectedOrigin+'&&document.querySelector("#workspace")?.value==="example"&&document.querySelector("#status")?.textContent.includes("Workspace loaded")',"load disconnected workspace");
+ await click("#manageWorkspaces");await wait('document.querySelector(".workspaceManager").textContent.includes("Not connected")',"disconnected GitHub manager");
+ assert.equal(await ev('Array.from(document.querySelectorAll(".workspaceManager button")).some(b=>b.textContent==="Connect GitHub")&&!Array.from(document.querySelectorAll(".workspaceManager button")).some(b=>b.textContent==="Disconnect GitHub")'),true);
+ ghConnected=true;await cmd("Page.navigate",{url:"http://127.0.0.1:"+server.address().port+"/?workspace=example&github=connected"});
+ await wait('!!document.querySelector(".workspaceDialog")&&document.querySelector(".workspaceDialog").textContent.includes("Authorize repositories to open")',"OAuth resume and authorization guidance");
+ await wait('!!document.querySelector(".githubWorkspaceRow")',"linked GitHub workspace");
+ assert.equal(await ev('(()=>{const r=document.querySelector(".githubWorkspaceRow"),n=r.querySelector(".workspaceTitle strong"),meta=r.querySelector(".workspaceMeta");return n.textContent==="Test"&&n.getBoundingClientRect().height<30&&meta.getBoundingClientRect().top>=n.getBoundingClientRect().bottom})()'),true);
+ assert.equal(await ev('Array.from(document.querySelectorAll(".workspaceSettings button")).map(b=>b.textContent).join("|")==="Create repository on GitHub|Manage GitHub repository access|Disconnect GitHub"'),true);
+ await cmd("Emulation.setDeviceMetricsOverride",{width:360,height:740,deviceScaleFactor:1,mobile:true});await wait('innerWidth<=480',"narrow workspace manager");
+ assert.equal(await ev('(()=>{const p=document.querySelector(".workspaceManager"),n=p.querySelector(".githubWorkspaceRow .workspaceTitle strong");return p.scrollWidth<=p.clientWidth+1&&n.getBoundingClientRect().height<30})()'),true);
+ await cmd("Emulation.clearDeviceMetricsOverride");
+ await textClick('.workspaceDialog button','Disconnect GitHub');await wait('!!document.querySelector(".appDialog")',"disconnect confirmation");await textClick('.appDialog button','Cancel');
+ await textClick('.workspaceDialog button','Open from GitHub');
+ await wait('document.querySelector(".workspaceDialog").textContent.includes("No authorized repositories")',"empty repo list");
+ assert.equal(await ev('Array.from(document.querySelectorAll(".workspaceDialog input")).find(x=>x.placeholder==="owner/repository").getClientRects().length===0'),true);
+ ghRepos=true;await ev('window.dispatchEvent(new Event("focus"))');await wait('document.querySelectorAll(".githubRepoList button").length===2',"refresh installed repositories");
+ await ev('(()=>{const x=Array.from(document.querySelectorAll(".workspaceDialog input")).find(x=>x.getAttribute("aria-label")==="Search repositories");x.value="alpha";x.dispatchEvent(new Event("input"))})()');
+ assert.equal(await ev('document.querySelectorAll(".githubRepoList button").length'),1);
+ await click('.githubRepoList button');await wait('Array.from(document.querySelectorAll(".workspaceDialog input")).some(e=>e.value==="docs/workspace")',"automatic repository, branch and directory loading");
+ assert.equal(await ev('Array.from(document.querySelectorAll(".workspaceDialog select")).some(x=>x.value==="main")'),true);
+ await textClick('.workspaceDialog button','Enter public repository address');assert.equal(await ev('Array.from(document.querySelectorAll(".workspaceDialog input")).find(x=>x.placeholder==="owner/repository").getClientRects().length>0'),true);
  assert.deepEqual(errors,[]);console.log('Chromium workspace checks passed: localization, menu order, Reload state, mouse selection/panning, locks, group/reference, view tabs, cross-view history, auto layout, Notes, Unit Graph, draft, import, save boundary, conflict, drill, renderers and responsive inspector.');
 }finally{ws?.close();chrome.kill('SIGTERM');await Promise.race([new Promise(r=>chrome.once('exit',r)),pause(3000)]);server.closeAllConnections();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200})}
 

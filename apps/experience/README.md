@@ -113,3 +113,12 @@ Atomic production deployments set `WORKSPACE_ATOMIC_ONLY=true` so old split
 Model/Layout PUT requests fail with a reload conflict even before the first
 whole-workspace Save. Legacy GET requests remain available; original objects
 are retained on first Save.
+
+## GitHub workspace storage
+
+The Experience editor supports an optional GitHub App-backed storage provider
+alongside the unchanged atomic Astermio Cloud snapshot. See
+[GitHub workspace storage v1](../../docs/github-workspace-storage-v1.md) for the
+file format, account/branch boundaries, deployment configuration and known
+limitations. Test with `node apps/experience/github-storage.test.mjs`; the
+fixture uses simulated repositories and credentials, never production data.

@@ -63,6 +63,7 @@ const start=html.indexOf("async function api(path,body)");
 const end=html.indexOf("\nlet activeDialog=",start);
 if(start<0||end<0)throw Error("Unable to find preview API insertion point");
 html=html.slice(0,start)+previewApi+html.slice(end);
+html=html.replace("const gh=makeGitHubClient();","const gh=makeGitHubClient(true);");
 const workerSource=`// SPDX-License-Identifier: AGPL-3.0-or-later
 const HTML=${JSON.stringify(html)};
 const MERMAID_ASSET=${JSON.stringify(mermaidAsset)};
