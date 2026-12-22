@@ -70,7 +70,9 @@ and `node apps/experience/browser-test.mjs` for editor interactions.
 
 ## Unit Graph
 
-The Graph entry next to Notes opens an independent neighborhood panel, not a
+The Relations tab of the Unit inspector contains Graph and (when descendants
+are eligible) Drill Down. Notes remains in the Unit tab; the canvas and tree
+shortcuts for drilling remain. Graph opens an independent neighborhood panel, not a
 fourth Renderer. It uses the current working model of the entire Workspace,
 regardless of View filters, Canvas layout or drill-down scope. Incoming and
 outgoing Relations both count toward the shortest hop distance; the edges
@@ -106,3 +108,8 @@ recenters and right-drag pans. Reduced-motion preferences are honored.
 Neighborhoods exceeding 250 nodes or 750 links use bounded static D3 layout
 without motion or node dragging; detailed route search is limited to 100 nodes
 and 160 links. No graph interaction writes Model, Layout or history.
+
+Atomic production deployments set `WORKSPACE_ATOMIC_ONLY=true` so old split
+Model/Layout PUT requests fail with a reload conflict even before the first
+whole-workspace Save. Legacy GET requests remain available; original objects
+are retained on first Save.
