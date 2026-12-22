@@ -48,6 +48,7 @@ Frame integration must not regress current edit/session, responsive or workspace
 | UI-06 | Canvas/Table/Tree remain usable; relations independently queryable; no giant child/relation list in main inspector |
 | UI-08 | Resource-based interface language packs, English default and Simplified Chinese; language in a central Settings dialog, browser-local preference independent of Workspace data |
 | UI-07 | Unit Notes preserve Markdown source; multiple Mermaid fenced blocks render alongside other Markdown, with independent error fallback; no model/layout changes for rendering |
+| UI-09 | Unit Graph adjacent to Notes, independent of Canvas/Table/Tree and View filters; explore current Workspace around center Unit (2–5 undirected hops, default 2), retain Relation directions; recenter by selecting a node; optional separate parent hierarchy and relation-type filter; no Model/Layout/history writes; explicit confirmation for dense neighborhoods; desktop panel and mobile full-screen |
 | DATA-01 | Legacy Model/Layout read-only audit and dry run; preserve IDs, property content, ordinary Relation IDs and metadata; explicit containment conversion approval |
 | DATA-02 | Preserve layouts, group membership, anchors, labels and old frame definitions; never overwrite original on dry run |
 | DATA-03 | Production backup and rollback tested before migration; Workspace-scoped optimistic concurrency, first successful save wins; stale revisions cannot save; no production write during preview |

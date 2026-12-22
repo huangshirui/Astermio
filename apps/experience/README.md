@@ -67,3 +67,23 @@ backup and validation; the preview uses isolated synthetic data.
 
 Run `node apps/experience/workspace.test.mjs` for storage/concurrency contracts
 and `node apps/experience/browser-test.mjs` for editor interactions.
+
+## Unit Graph
+
+The Graph entry next to Notes opens an independent neighborhood panel, not a
+fourth Renderer. It uses the current working model of the entire Workspace,
+regardless of View filters, Canvas layout or drill-down scope. Incoming and
+outgoing Relations both count toward the shortest hop distance; the edges
+retain their direction, identity and type. By default the graph shows two
+hops, with choices from two through five. Selecting a Unit recenters the
+Graph and selects the same Unit in the inspector, keeping the depth. Optional
+hierarchy links are distinct dashed parentId links, not new Relations. A
+relation-type filter can narrow dense neighborhoods. For more than 350 nodes
+or 1,200 links, the panel shows the exact projected counts and asks before
+rendering the full neighborhood; it never silently truncates it.
+
+The force arrangement, filter, depth, center and camera are transient UI
+state. Opening, closing, exploring, zooming, or panning the Graph does not
+change View, Model, Layout, history, or saved Workspace revision. The Graph
+is available in read-only and editing modes and uses the Notes panel's
+responsive desktop/full-screen mobile behavior.
