@@ -22,7 +22,7 @@ Mermaid is pinned in the root lockfile and its official browser bundle is served
 same origin, loaded on demand in strict mode. No external diagram service or CDN is used.
 Install dependencies with `npm ci --ignore-scripts` and run
 `npm run build:experience-assets` before deploying the Experience Worker (include the
-generated `apps/experience/dist/mermaid-asset.mjs` module). `npm run test:online` builds it
+generated `apps/experience/dist/mermaid-asset.mjs` and `apps/experience/dist/graph-asset.mjs` modules). `npm run test:online` builds it
 automatically. The standalone local-storage Preview build (`npm run build:preview -- output.mjs`)
 includes the same Mermaid asset and requires no extra runtime bindings.
 
@@ -88,10 +88,21 @@ change View, Model, Layout, history, or saved Workspace revision. The Graph
 is available in read-only and editing modes and uses the Notes panel's
 responsive desktop/full-screen mobile behavior.
 
-The Graph surface deliberately has no canvas grid. A bounded, cancelable
-damped transition follows changes of center, depth and relation filters;
-hover/focus emphasizes connected nodes and edges. A desktop left-drag
-transiently deflects a node and its neighbors, then settles back on release;
-left-click still recenters and right-drag pans. Reduced-motion preferences
-are honored. Neighborhoods exceeding 250 nodes or 750 links render without
-settling animation or node dragging to keep interaction responsive.
+The Graph surface deliberately has no canvas grid. The pinned D3-force engine
+uses detached simulation particles, a fixed center, hop-based initialization,
+link and charge forces, and collision envelopes that include node labels.
+The same-origin generated browser asset includes the ISC licenses for D3-force
+and its dependencies; no CDN or external layout service is required.
+Small neighborhoods use bounded curved-route alternatives to reduce crossings
+and avoid unrelated node and label boxes. Relation labels are collision-checked
+and hidden if they cannot fit, especially at low zoom; hover/focus prioritizes
+incident labels and every relation retains its tooltip. A crossing-free graph
+is not guaranteed.
+
+A bounded settling transition follows topology changes. Desktop left-drag
+pins a detached particle and lets connected nodes respond to real D3 forces,
+then releases and settles back to the automatic arrangement. Left-click still
+recenters and right-drag pans. Reduced-motion preferences are honored.
+Neighborhoods exceeding 250 nodes or 750 links use bounded static D3 layout
+without motion or node dragging; detailed route search is limited to 100 nodes
+and 160 links. No graph interaction writes Model, Layout or history.

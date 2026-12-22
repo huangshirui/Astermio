@@ -12,11 +12,12 @@
     "test:domain": "node scripts/validate-domain.mjs",
     "test:online": "node --check apps/api/src/index.js && node --check apps/api/src/state.js && node scripts/validate-online-experience.mjs && node apps/experience/test.mjs && node apps/experience/workspace.test.mjs && node apps/experience/graph-renderer.test.mjs && node apps/experience/browser-test.mjs",
     "check": "npm run test:domain && npm run test:online && npm run build",
-    "build:experience-assets": "node apps/experience/build-mermaid-asset.mjs",
+    "build:experience-assets": "node apps/experience/build-mermaid-asset.mjs && node apps/experience/build-graph-asset.mjs",
     "pretest:online": "npm run build:experience-assets",
     "build:preview": "node apps/experience/build-preview.mjs"
   },
   "dependencies": {
+    "d3-force": "3.0.1",
     "mermaid": "12.4.1"
   }
 }

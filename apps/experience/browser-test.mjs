@@ -79,6 +79,10 @@ try{
  assert.equal(await ev('getComputedStyle(document.querySelector(".unitGraphStage")).backgroundColor'),"rgb(255, 255, 255)","Graph white background");
  await wait('document.querySelector(".unitGraphRoot").dataset.motion==="settling"','graph settling after hierarchy change');
  await wait('document.querySelector(".unitGraphRoot").dataset.motion==="idle"','graph animation finishes');
+ // Inspect actual rendered text boxes, not merely the simulated node centers.
+ const graphOverlap=await ev(`(()=>{const root=document.querySelector(".unitGraphRoot");const boxes=[...root.querySelectorAll(".unitGraphNodeCircle,.unitGraphNodeLabel,.unitGraphEdgeLabel:not([hidden])")].map(el=>({kind:el.classList.contains("unitGraphEdgeLabel")?"edge":el.classList.contains("unitGraphNodeLabel")?"name":"node",label:el.textContent,owner:el.closest(".unitGraphNode")?.dataset.graphUnit,r:el.getBoundingClientRect()}));const overlaps=[];for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];if(a.owner&&a.owner===b.owner)continue;if(a.r.left<b.r.right&&a.r.right>b.r.left&&a.r.top<b.r.bottom&&a.r.bottom>b.r.top)overlaps.push([a.kind,a.label,b.kind,b.label])}return overlaps})()`);
+ assert.deepEqual(graphOverlap,[],"visible node and relation text boxes do not overlap in example graph");
+
  // Hovering a leaf highlights its neighbors and dims unrelated graph objects.
  await ev('document.querySelector("[data-graph-unit=title]").dispatchEvent(new PointerEvent("pointerover",{bubbles:true,pointerType:"mouse"}))');
  assert.equal(await ev('document.querySelector(".unitGraphRoot").classList.contains("unitGraphHasFocus")&&document.querySelector("[data-graph-unit=goal]").classList.contains("unitGraphDim")'),true,"neighbor focus");

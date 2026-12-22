@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Generate the self-contained browser-local preview from the actual workbench.
+import {buildGraphAsset} from "./build-graph-asset.mjs";
 import {buildMermaidAsset} from "./build-mermaid-asset.mjs";
 import {writeFile} from "node:fs/promises";
 
+await buildGraphAsset();
 const mermaidAsset=await buildMermaidAsset();
 const {default:worker}=await import("./worker.mjs");
 const base="https://example.com";
