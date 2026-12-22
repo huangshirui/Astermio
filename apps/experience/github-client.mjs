@@ -37,29 +37,47 @@ export function createGitHubClient(localOnly=false){
   }
   function button(parent,label,fn,cls=""){const b=B(tr(label),async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){msg(e.message,true);await notice(tr("GitHub"),e.message)}finally{b.disabled=false}},cls);parent.append(b);return b}
   async function manage(parent,close){
-    if(!status.enabled){button(parent,"Open from GitHub",()=>notice(tr("GitHub"),tr("GitHub integration is not configured")));return}
-    if(!status.connected){button(parent,"Connect GitHub",async()=>{if(await preserve())location.href="/api/experience/github/authorize"},"wide");return}
-    parent.append(E("p","",tr("Connected as")+" "+status.user.login));
-    const access=E("div"),accessNote=E("p","","");access.append(accessNote);parent.append(access);
-    let accessChecking=false;
-    const checkAccess=async()=>{if(accessChecking||!parent.isConnected)return;accessChecking=true;try{const r=await request("repositories");accessNote.textContent=r.repositories.length?"":tr("Authorize repositories to open or create GitHub workspaces.");access.hidden=!!r.repositories.length}catch(e){accessNote.textContent=e.message;access.hidden=false}finally{accessChecking=false}};
-    button(access,"Authorize repositories",()=>{window.open(status.installUrl,"_blank","noopener,noreferrer")}, "wide");
-    button(access,"Refresh repositories",checkAccess,"plain");
-    const refreshAccess=()=>{if(!parent.isConnected){window.removeEventListener("focus",refreshAccess);return}checkAccess()};
-    window.addEventListener("focus",refreshAccess);access.hidden=true;checkAccess();
-    for(const link of list()){
-      const row=E("div","workspaceRow");row.append(E("strong","",link.name+(link.id===workspace?" · "+tr("Current"):"")),E("span","",link.repository+" · "+link.branch));
-      button(row,"Open",async()=>{if(await preserve())nav(link.id,link.branch)},"plain");
-      button(row,"Remove",async()=>{if(link.id===workspace&&workspaceDirty())return notice(tr("Unsaved changes"),tr("Save or cancel current changes first."));if(!await ask(tr("Remove workspace"),tr("Remove this link? Repository files will not be deleted."),tr("Remove")))return;await request("unlink",{workspace:link.id},{});status.links=status.links.filter(l=>l.id!==link.id);if(workspace===link.id)nav(registry.find(w=>!w.deleted).id);else{close();workspaceOptions();manageWorkspaces()}},"danger");
-      parent.append(row)
+    const section=E("section","workspaceSection"),head=E("div","workspaceSectionHead");
+    head.append(E("h3","","GitHub"));section.append(head);parent.append(section);
+    if(!status.enabled){
+      head.append(E("span","workspaceState",tr("Unavailable")));
+      section.append(E("p","workspaceHelp",tr("GitHub integration is not configured")));return
     }
-    button(parent,"Open from GitHub",()=>{close();openDialog(false)},"wide");
-    button(parent,"New GitHub Workspace",()=>{close();openDialog(true)},"wide");
-    button(parent,"Create repository on GitHub",()=>window.open("https://github.com/new","_blank","noopener,noreferrer"),"plain");
-    if(m)button(parent,"Copy to GitHub",()=>{close();openDialog(true,true)},"wide");
-    if(isGitHub()&&m)button(parent,"Copy to Astermio Cloud",()=>{close();copyCloud()},"wide");
-    button(parent,"Manage GitHub repository access",()=>{window.open(status.installUrl,"_blank","noopener,noreferrer")},"plain");
-    button(parent,"Disconnect GitHub",async()=>{if(!await preserve())return;await request("disconnect",{},{});nav(registry.find(w=>!w.deleted).id)},"plain")
+    if(!status.connected){
+      head.append(E("span","workspaceState",tr("Not connected")));
+      section.append(E("p","workspaceHelp",tr("Connect GitHub to open and save workspaces in public or private repositories.")));
+      button(section,"Connect GitHub",async()=>{if(await preserve())location.href="/api/experience/github/authorize"},"primary wide");return
+    }
+    head.append(E("span","workspaceState connected",tr("Connected")));
+    const account=E("p","workspaceAccount",status.user.login);section.append(account);
+    const links=E("div","workspaceList");section.append(links);
+    if(!list().length)links.append(E("p","workspaceHelp",tr("No linked GitHub workspaces")));
+    for(const link of list()){
+      const row=E("div","workspaceRow githubWorkspaceRow"),identity=E("div","workspaceIdentity"),title=E("div","workspaceTitle"),actions=E("div","workspaceActions");
+      title.append(E("strong","",link.name));if(link.id===workspace)title.append(E("span","workspaceCurrent",tr("Current")));
+      const meta=E("div","workspaceMeta",link.repository+" · "+link.branch);meta.title=link.repository+" · "+link.branch;
+      identity.append(title,meta);row.append(identity,actions);
+      if(link.id!==workspace)button(actions,"Open",async()=>{if(await preserve())nav(link.id,link.branch)},"plain");
+      button(actions,"Remove",async()=>{if(link.id===workspace&&workspaceDirty())return notice(tr("Unsaved changes"),tr("Save or cancel current changes first."));if(!await ask(tr("Remove workspace"),tr("Remove this link? Repository files will not be deleted."),tr("Remove")))return;await request("unlink",{workspace:link.id},{});status.links=status.links.filter(l=>l.id!==link.id);if(workspace===link.id)nav(registry.find(w=>!w.deleted).id);else{close();workspaceOptions();manageWorkspaces()}},"danger");
+      links.append(row)
+    }
+    const access=E("div","workspaceAccess"),accessNote=E("p","workspaceHelp",tr("Loading repositories…")),accessActions=E("div","workspaceActionGrid");
+    access.append(accessNote,accessActions);section.append(access);access.hidden=true;
+    let accessChecking=false;
+    const checkAccess=async()=>{if(accessChecking||!section.isConnected)return;accessChecking=true;try{const r=await request("repositories");accessNote.textContent=r.repositories.length?"":tr("Authorize repositories to open or create GitHub workspaces.");access.hidden=!!r.repositories.length}catch(e){accessNote.textContent=e.message;access.hidden=false}finally{accessChecking=false}};
+    button(accessActions,"Authorize repositories",()=>window.open(status.installUrl,"_blank","noopener,noreferrer"),"primary");
+    button(accessActions,"Refresh repositories",checkAccess);
+    const refreshAccess=()=>{if(!section.isConnected){window.removeEventListener("focus",refreshAccess);return}checkAccess()};
+    window.addEventListener("focus",refreshAccess);checkAccess();
+    const mainActions=E("div","workspaceActionGrid");section.append(mainActions);
+    button(mainActions,"Open from GitHub",()=>{close();openDialog(false)});
+    button(mainActions,"New GitHub Workspace",()=>{close();openDialog(true)},"primary");
+    const copyActions=E("div","workspaceActionGrid workspaceCopyActions");
+    if(m){button(copyActions,"Copy to GitHub",()=>{close();openDialog(true,true)});if(isGitHub())button(copyActions,"Copy to Astermio Cloud",()=>{close();copyCloud()});section.append(copyActions)}
+    const settings=E("div","workspaceSettings");section.append(settings);
+    button(settings,"Create repository on GitHub",()=>window.open("https://github.com/new","_blank","noopener,noreferrer"));
+    button(settings,"Manage GitHub repository access",()=>window.open(status.installUrl,"_blank","noopener,noreferrer"));
+    button(settings,"Disconnect GitHub",async()=>{if(!await ask(tr("Disconnect GitHub"),tr("Disconnect this session? GitHub repositories and workspace files will not be deleted."),tr("Disconnect GitHub"),true))return;if(!await preserve())return;const target=isGitHub()?registry.find(w=>!w.deleted).id:workspace;await request("disconnect",{},{});nav(target)},"danger");
   }
   async function openDialog(create,copy=false){
     const {p,close}=panel(copy?"Copy to GitHub":create?"New GitHub Workspace":"Open from GitHub");
@@ -68,9 +86,9 @@ export function createGitHubClient(localOnly=false){
     search.placeholder=tr("Search repositories");search.setAttribute("aria-label",tr("Search repositories"));
     repoList.style.cssText="max-height:190px;overflow:auto;display:flex;flex-direction:column;gap:4px";
     pick.append(field(tr("Repository"),search),repoNote,repoList);
-    const access=E("div");pick.append(access);
-    button(access,"Authorize repositories",()=>window.open(status.installUrl,"_blank","noopener,noreferrer"),"plain");
-    button(access,"Refresh repositories",refresh,"plain");
+    const access=E("div","workspaceActionGrid pickerAccess");pick.append(access);
+    button(access,"Authorize repositories",()=>window.open(status.installUrl,"_blank","noopener,noreferrer"));
+    button(access,"Refresh repositories",refresh);
     access.hidden=true;
     repoInput.placeholder="owner/repository";manual.append(field(tr("Public repository address"),repoInput));manual.hidden=true;
     p.append(pick,manual);
