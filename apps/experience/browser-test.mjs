@@ -25,14 +25,14 @@ try{
  const click=selector=>ev('document.querySelector('+JSON.stringify(selector)+').click()');
  const textClick=(selector,text)=>ev('[...document.querySelectorAll('+JSON.stringify(selector)+')].find(e=>e.textContent.trim()==='+JSON.stringify(text)+').click()');
  await cmd('Runtime.enable');await cmd('Page.enable');await cmd('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/?workspace=example'});
- await wait(`!!document.querySelector('[data-frame="primary:product"]')`,'load initial canvas');
+ try{await wait(`!!document.querySelector('[data-frame="primary:product"]')`,'load initial canvas');}catch(e){throw Error(e.message+' · status: '+await ev('document.querySelector("#status")?.textContent')+' · JS errors: '+errors.join(' | '))}
  assert.equal(await ev('document.querySelector("#inspector").hidden'),true);
  // Optional GitHub adapter must not change the default cloud toolbar or require sign-in.
  assert.equal(await ev('document.querySelector("#githubTools").hidden'),true);
  await click('#manageWorkspaces');
  await wait('!!document.querySelector(".workspaceDialog")','workspace manager');
  assert.equal(await ev('document.querySelector(".workspaceDialog").textContent.includes("Astermio Cloud")&&document.querySelector(".workspaceDialog").textContent.includes("Open from GitHub")'),true);
- await textClick('.workspaceDialog button','×');
+ await click('.workspaceDialog button[aria-label="Close workspace manager"]');
  assert.equal(await ev('!document.querySelector(".workspaceDialog")'),true);
  const missingTips='[...document.querySelectorAll(".node button")].filter(b=>!b.title.trim()||!b.getAttribute("aria-label")?.trim()).map(b=>b.textContent)';
  assert.deepEqual(await ev(missingTips),[]);

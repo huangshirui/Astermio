@@ -95,6 +95,9 @@ const start="https://example.com/api/experience/github/";
 const status=await worker.fetch(new Request(start+"status"),{});assert.deepEqual(await status.json(),{enabled:false,connected:false,links:[]});
 assert.equal((await worker.fetch(new Request(start+"workspace?workspace=gh-unknown"),env)).status,401);
 const html=await (await worker.fetch(new Request("https://example.com/"),{})).text();const script=html.match(/<script>([\s\S]*)<\/script>/)[1];assert.doesNotThrow(()=>new Function(script));
+// The injected GitHub client shares the editor's lexical scope, not window globals.
+const iife=script.indexOf("(function client(){"),factory=script.indexOf("const makeGitHubClient="),startup=script.indexOf("const gh=makeGitHubClient();");
+assert(iife>=0&&factory>iife&&startup>factory,"GitHub client factory must be defined inside the editor closure");
 console.log("GitHub format, independent edits, relation merge, atomic commit, protected/read-only branches, source isolation, and authorization gate passed");
 
 // Exercise the actual authorization callback and per-user registry routing
