@@ -9,9 +9,9 @@ import { createServer as createTcpServer } from 'node:net';
 
 const executable=process.env.CHROME_BIN||['google-chrome','chromium','chromium-browser'].find(x=>spawnSync('which',[x],{stdio:'ignore'}).status===0);
 if(!executable){if(process.env.CI)throw Error('Chromium required in CI');console.log('Browser check skipped: no Chromium');process.exit(0)}
-const store=new Map();let counter=0;
-const DATA={async get(k){const o=store.get(k);return o?{etag:o.etag,json:async()=>JSON.parse(o.body)}:null},async put(k,body,{onlyIf}){const o=store.get(k);if(onlyIf.etagMatches!==undefined&&onlyIf.etagMatches!==o?.etag||onlyIf.etagDoesNotMatch==='*'&&o)return null;const next={etag:String(++counter),body};store.set(k,next);return next}};
-const server=createServer(async(req,res)=>{try{const chunks=[];for await(const chunk of req)chunks.push(chunk);const r=await worker.fetch(new Request('http://127.0.0.1:'+server.address().port+req.url,{method:req.method,headers:req.headers,...(chunks.length?{body:Buffer.concat(chunks)}:{})}),{DATA});res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()))}catch(e){res.writeHead(500);res.end(String(e))}});
+const store=new Map();let counter=0,failNextPut=false;
+const DATA={async get(k){const o=store.get(k);return o?{etag:o.etag,json:async()=>JSON.parse(o.body)}:null},async put(k,body,{onlyIf}){if(k==="workspace-v1.json"&&failNextPut){failNextPut=false;throw Error("Synthetic save failure")}const o=store.get(k);if(onlyIf.etagMatches!==undefined&&onlyIf.etagMatches!==o?.etag||onlyIf.etagDoesNotMatch==='*'&&o)return null;const next={etag:String(++counter),body};store.set(k,next);return next}};
+const server=createServer(async(req,res)=>{try{const chunks=[];for await(const chunk of req)chunks.push(chunk);const r=await worker.fetch(new Request('http://127.0.0.1:'+server.address().port+req.url,{method:req.method,headers:req.headers,...(chunks.length?{body:Buffer.concat(chunks)}:{})}),{DATA,WORKSPACE_ATOMIC_ONLY:"true"});res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()))}catch(e){res.writeHead(500);res.end(String(e))}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const portProbe=createTcpServer();await new Promise(r=>portProbe.listen(0,'127.0.0.1',r));const port=portProbe.address().port;await new Promise(r=>portProbe.close(r));
 const profile=await mkdtemp(join(tmpdir(),'astermio-ui-'));const chrome=spawn(executable,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-first-run','--no-default-browser-check','--disable-background-networking','--window-size=1440,900','--remote-debugging-address=127.0.0.1','--remote-debugging-port='+port,'--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});let chromeLogs='';chrome.stderr.on('data',d=>{chromeLogs=(chromeLogs+d).slice(-12000)});chrome.on('error',e=>{chromeLogs+=e.message});
@@ -31,87 +31,128 @@ try{
  assert.deepEqual(await ev(missingTips),[]);
  assert.equal(await ev('document.querySelector("[data-unit=product] .drill").title'),'Drill down into Example Platform');
  assert.equal(await ev('!!document.querySelector("[data-unit=activity]")'),false);
+ const chooseInspectorTab=label=>textClick('#inspector .insTabs button',label);
+ const openGraph=async(label='Relations')=>{await chooseInspectorTab(label);await click('#inspector .graphEntry')};
  const selectFrame=id=>ev('document.querySelector("[data-frame="+JSON.stringify('+JSON.stringify(id)+')+"]").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');
- const modelStored=()=>JSON.parse(store.get("model.json").body);
- const layoutStored=()=>JSON.parse(store.get("layouts/all.json").body);
+ const modelStored=()=>JSON.parse(store.get("workspace-v1.json").body).model;
+ const layoutStored=()=>JSON.parse(store.get("workspace-v1.json").body).layouts['["all",""]'];
  const center=selector=>ev('(()=>{const r=document.querySelector('+JSON.stringify(selector)+').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');
- const drag=async(a,b,modifiers=0)=>{await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:a.x,y:a.y,modifiers});await cmd("Input.dispatchMouseEvent",{type:"mousePressed",x:a.x,y:a.y,button:"left",buttons:1,clickCount:1,modifiers});for(let i=1;i<=6;i++)await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:a.x+(b.x-a.x)*i/6,y:a.y+(b.y-a.y)*i/6,button:"left",buttons:1,modifiers});await cmd("Input.dispatchMouseEvent",{type:"mouseReleased",x:b.x,y:b.y,button:"left",buttons:0,clickCount:1,modifiers})};
+ const drag=async(a,b,modifiers=0,button="right")=>{await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:a.x,y:a.y,modifiers});await cmd("Input.dispatchMouseEvent",{type:"mousePressed",x:a.x,y:a.y,button,buttons:button==="right"?2:1,clickCount:1,modifiers});for(let i=1;i<=6;i++)await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:a.x+(b.x-a.x)*i/6,y:a.y+(b.y-a.y)*i/6,button,buttons:button==="right"?2:1,modifiers});await cmd("Input.dispatchMouseEvent",{type:"mouseReleased",x:b.x,y:b.y,button,buttons:0,clickCount:1,modifiers})};
  const exposed=frame=>ev(`(()=>{const n=document.querySelector('[data-frame='+JSON.stringify(${JSON.stringify(frame)})+']'),r=n.getBoundingClientRect();for(let y=Math.max(r.top+6,120);y<Math.min(r.bottom-6,innerHeight-45);y+=8)for(let x=Math.max(r.left+6,5);x<Math.min(r.right-6,innerWidth-5);x+=8){const e=document.elementFromPoint(x,y);if(e?.closest('[data-frame]')===n&&!e.closest('button,.resize'))return {x,y}}return null})()`);
 
- assert.equal(await ev('document.querySelector("#saveLayout").disabled'),true,"generated initial layout is not an unsaved user change");
- // Removing a collapsed Unit occurrence must not promote children into the active View.
- await click('#mode');await selectFrame('primary:product');await textClick('#inspector button','Layout');await textClick('#inspector button','Remove from View');await textClick('.appDialog button','Remove');
- await wait('!document.querySelector("[data-unit=product]")','collapsed parent removed from View');
- assert.equal(await ev('document.querySelectorAll("[data-unit=activity],[data-unit=goal],[data-unit=note],[data-unit=calendarevent]").length'),0,"collapsed descendants remain hidden");
- assert.equal(await ev('document.querySelector("#modelState").textContent'),"Editing");
- await click('#undoLayout');await wait('!!document.querySelector("[data-unit=product]")','undo subtree hide');
- assert.equal(await ev('!!document.querySelector("[data-unit=activity]")'),false);
- // Model deletion also keeps nested-only children from unexpectedly appearing here.
- await selectFrame('primary:product');await textClick('#inspector button','Unit');await textClick('#inspector button','Delete Unit');await textClick('.appDialog button','Delete');
- await wait('!document.querySelector("[data-unit=product]")','semantic parent deleted');
- assert.equal(await ev('document.querySelectorAll("[data-unit=activity],[data-unit=goal],[data-unit=note],[data-unit=calendarevent]").length'),0);
- await click('#undoModel');await wait('!!document.querySelector("[data-unit=product]")','undo model deletion');await click('#cancelEdit');
- await click('[data-unit=product] .nodeAction');
- await wait('!!document.querySelector("[data-unit=activity]")','expand product in viewing mode');
- assert.equal(store.has('layouts/all.json'),false);
- await click('#saveLayout');await until(()=>store.has('layouts/all.json'),'explicit layout save');
- assert.equal(layoutStored().frames['primary:product'].collapsed,false);
- assert.equal(store.has('model.json'),false);
- // Shift-click multi-selection hides the inspector and moves the selected occurrences by one delta.
- await click('#fit');await selectFrame('primary:activity');const shiftTarget=await exposed('primary:goal');assert.ok(shiftTarget);
- await cmd("Input.dispatchMouseEvent",{type:"mousePressed",x:shiftTarget.x,y:shiftTarget.y,button:"left",buttons:1,clickCount:1,modifiers:8});await cmd("Input.dispatchMouseEvent",{type:"mouseReleased",x:shiftTarget.x,y:shiftTarget.y,button:"left",buttons:0,clickCount:1,modifiers:8});
- await wait('document.querySelectorAll(".node.selected").length===2&&document.querySelector("#inspector").hidden','multi selection no arbitrary inspector');
- const loc=id=>ev('(()=>{const n=document.querySelector("[data-frame="+JSON.stringify('+JSON.stringify(id)+')+"]"),r=n.getBoundingClientRect();return {x:r.x,y:r.y}})()');
- const moveTogether=async(ids,source,dx,dy,mod=0)=>{const before=await Promise.all(ids.map(loc)),point=await exposed(source);assert.ok(point,"selected frame has exposed drag surface");await drag(point,{x:point.x+dx,y:point.y+dy},mod);const after=await Promise.all(ids.map(loc));for(let i=0;i<ids.length;i++){assert.ok(Math.abs(after[i].x-before[i].x-dx)<2,"same horizontal delta "+ids[i]);assert.ok(Math.abs(after[i].y-before[i].y-dy)<2,"same vertical delta "+ids[i])}assert.equal(await ev('document.querySelector("#inspector").hidden'),true);await click("#undoLayout");const restored=await Promise.all(ids.map(loc));for(let i=0;i<ids.length;i++){assert.ok(Math.abs(restored[i].x-before[i].x)<2);assert.ok(Math.abs(restored[i].y-before[i].y)<2)}};
- await moveTogether(["primary:activity","primary:goal"],"primary:activity",40,25);
- // Selecting a parent and child together must not move the child twice, even holding Shift.
- await selectFrame('primary:product');await ev('document.querySelector("[data-unit=activity]").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",shiftKey:true,bubbles:true}))');
- await wait('document.querySelectorAll(".node.selected").length===2&&document.querySelector("#inspector").hidden','parent and child multi-selected');
- await moveTogether(["primary:product","primary:activity"],"primary:activity",38,22,8);
- // Every occurrence of a parent has its own expansion control and semantic children.
- await selectFrame('primary:product');await textClick('#inspector button','Layout');await textClick('#inspector button','Duplicate in View');
- await wait('document.querySelectorAll("[data-unit=product] .expander").length===2','both parent occurrences can expand');
- const productRef=await ev('document.querySelector("[data-unit=product][data-frame^=ref]").dataset.frame');
- await click('[data-frame="'+productRef+'"] .expander');
- await wait('document.querySelectorAll("[data-unit=activity]").length===2','duplicate expands its own children');
- assert.equal(await ev('document.querySelectorAll("[data-unit=product] .expander[aria-label^=Collapse]").length'),2);
- await wait('document.querySelectorAll(".edgeLine[data-relation=r8]").length===2','both expanded occurrences show the internal Relation');
- const pairs=await ev('[...document.querySelectorAll(".edgeLine[data-relation=r8]")].map(e=>[e.dataset.fromFrame,e.dataset.toFrame])');
- for(const [from,to] of pairs)assert.equal(await ev('document.querySelector("[data-frame="+JSON.stringify('+JSON.stringify(from)+')+"]").dataset.parentFrame===document.querySelector("[data-frame="+JSON.stringify('+JSON.stringify(to)+')+"]").dataset.parentFrame'),true,"pair children within the same parent occurrence");
- await click('[data-frame="primary:product"] .expander');
- await wait('document.querySelectorAll(".edgeLine[data-relation=r8]").length===1 && !!document.querySelector(".edgeLine[data-relation=r8][data-from-frame^=child]")','only expanded reference retains internal Relation');
- await click('[data-frame="primary:product"] .expander');
- await click('[data-frame="'+productRef+'"] .expander');
- await wait('document.querySelectorAll("[data-unit=activity]").length===1','duplicate collapse does not collapse original');
- await click('#mode');await selectFrame(productRef);await textClick('#inspector button','Layout');await textClick('#inspector button','Remove from View');await textClick('.appDialog button','Remove');
- await wait('document.querySelectorAll("[data-unit=product]").length===1&&document.querySelectorAll("[data-unit=activity]").length===1','removing duplicate parent does not expose duplicate children');
- await click('#undoLayout');await wait('document.querySelectorAll("[data-unit=product]").length===2','undo duplicate subtree hide');await click('#cancelEdit');
- await click('#restoreLayout');
- await wait('document.querySelectorAll("[data-unit=product]").length===1','restore removes test duplicate');assert.equal(await ev('document.querySelector("#saveLayout").disabled'),true);
- await selectFrame('primary:activity');
- await wait('!document.querySelector("#inspector").hidden','open inspector');
- await textClick('#inspector button','Layout');await textClick('#inspector button','Duplicate in View');
- await wait('document.querySelectorAll("[data-unit=activity]").length===2','create reference in viewing mode');
- const ref=await ev('([...document.querySelectorAll("[data-unit=activity]")].find(n=>n.dataset.frame.startsWith("ref:"))).dataset.frame');
- assert.equal(await ev('document.querySelector("[data-frame^=ref].selected")!==null'),true);
- assert.equal(await ev('document.querySelectorAll(".node .type,.referenceIcon,.copyFrame").length'),0);
- assert.equal(await ev('!!document.querySelector("[data-frame^=ref] .resize svg")'),true);
- await ev('(()=>{const e=document.querySelector("#inspector input[type=color]");e.value="#059669";e.dispatchEvent(new Event("change",{bubbles:true}))})()');
- assert.equal(await ev('document.querySelector("#nodeColor")'),null);
- await click('#saveLayout');await until(()=>layoutStored().frames[ref]?.color==="#059669",'reference layout saved');await wait('document.querySelector("#saveLayout").disabled','clean after explicit save');await wait('document.querySelectorAll(".edgeLine[data-relation=r8]").length===2','both activity occurrences have visible Relation');
- assert.equal(layoutStored().frames['primary:activity']?.color,undefined);
- assert.equal(store.has("model.json"),false);
- await click('#mode');
- await selectFrame(ref);await click('#fit');const linkSource=await exposed(ref),linkTarget=await exposed('primary:note');assert.ok(linkSource&&linkTarget,"visible connection endpoints");
- await cmd("Input.dispatchMouseEvent",{type:"mouseMoved",x:linkSource.x,y:linkSource.y});
- await wait('!!document.querySelector("[data-frame="+JSON.stringify('+JSON.stringify(ref)+')+"] .connect:not([hidden])")','connection handle appears');
- await drag(await center('[data-frame="'+ref+'"] .connect'),linkTarget);
- await wait('document.querySelector("#modelState").textContent.includes("Unsaved")','drag creates semantic relation');
- await wait('([...document.querySelectorAll(".edgeLine")].filter(e=>e.dataset.toFrame==="primary:note"&&(e.dataset.fromFrame==="primary:activity"||e.dataset.fromFrame==='+JSON.stringify(ref)+'))).length===2','new Relation rendered on both Activity instances');
- await click("#undoModel");await wait('document.querySelector("#modelState").textContent==="Editing"','undo test relation');
- await selectFrame(ref);await textClick('#inspector button','Unit');
- await ev('(()=>{const e=document.querySelector("#inspector input");e.value="Activity revised";e.dispatchEvent(new Event("input",{bubbles:true}))})()');
- await wait('[...document.querySelectorAll("[data-unit=activity] .nodeName")].every(n=>n.textContent==="Activity revised")','live Unit rename shared by both frames');
+ assert.equal(await ev('document.querySelector("#save").disabled'),true,"initial geometry is not an edit");
+ assert.equal(await ev('document.querySelector("#layoutLock").getAttribute("aria-pressed")'),"true");
+ assert.equal(await ev('document.querySelector("#mode").getAttribute("aria-pressed")'),"false");
+ assert.equal(await ev('["unitList","schemas","reload","save"].every(id=>!!document.querySelector("header #"+id)&&!document.querySelector("#"+id).closest(".globalMenu"))'),true,"primary workspace tools directly accessible");
+ assert.equal(await ev('document.querySelector("#importButton").disabled&&document.querySelector("#import").disabled&&!document.querySelector("#export").disabled'),true,"read-only import disabled, export available");
+ assert.equal(await ev('Array.from(document.querySelectorAll(".globalMenu .menuPanel button"),b=>b.id).join(",")'),"importButton,export,settings,about");
+ assert.equal(await ev('document.querySelector("#reload").disabled&&!!document.querySelector("#reload svg")&&!!document.querySelector("#save svg")'),true,"clean reload disabled and both icons present");
+ assert.equal(await ev('document.documentElement.lang'),"en");
+ await click('#menuIcon');await click('#settings');await wait('!!document.querySelector(".settingsPanel select")','language settings');
+ await ev('document.querySelector(".settingsPanel select").value="zh-CN"');await textClick('.appDialog button','Apply');
+ await wait('document.documentElement.lang==="zh-CN"&&document.querySelector("#unitList").textContent==="单元"&&document.querySelector("#mode").textContent==="数据只读"','Chinese UI');
+ assert.equal(await ev('JSON.parse(localStorage.getItem("astermio.language"))'),"zh-CN");
+ assert.equal(await ev('document.querySelector("[data-unit=product] .nodeName").textContent'),"Example Platform","language does not translate model data");
+ await selectFrame('primary:product');assert.equal(await ev('document.querySelector("#inspector").textContent.includes("名称")&&document.querySelector("#inspector").textContent.includes("属性")'),true,"Chinese inspector");
+ await openGraph('关系');await wait('!document.querySelector("#graphPanel").hidden&&document.querySelector("#graphDepth").selectedOptions[0].textContent==="2 层"','Chinese graph controls');assert.equal(await ev('document.querySelector("#graphPanel h2").textContent'),"Example Platform · 关系图谱");await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
+
+ await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
+
+ await click('#menuIcon');await click('#settings');await ev('document.querySelector(".settingsPanel select").value="en"');await textClick('.appDialog button','应用');
+ await wait('document.documentElement.lang==="en"&&document.querySelector("#unitList").textContent==="Units"','back to English');
+ // Unit Graph is a panel, not a fourth renderer. It sees semantic data even
+ // when corresponding display frames are collapsed or outside the View.
+ assert.equal(await ev('document.querySelectorAll("#renderer button").length'),3);
+ await selectFrame('primary:product');assert.equal(await ev('!document.querySelector("#inspector .graphEntry")&&!document.querySelector("#inspector .drillAction")&&!!document.querySelector("#inspector .notesEntry")'),true,"Unit tab retains Notes, not Graph or drill");
+ await chooseInspectorTab('Relations');assert.equal(await ev('!!document.querySelector("#inspector .graphEntry")&&!!document.querySelector("#inspector .drillAction")&&!document.querySelector("#inspector .notesEntry")'),true,"Relations tab owns graph and drill");await click('#inspector .graphEntry');await wait('!document.querySelector("#graphPanel").hidden&&!!document.querySelector("[data-graph-unit=product]")','Graph opens at selected Unit');
+ assert.equal(await ev('document.querySelector("#graphDepth").value'),"2");assert.equal(await ev('Array.from(document.querySelector("#graphDepth").options,x=>x.value).join(",")'),"2,3,4,5");
+ assert.equal(await ev('document.querySelector("#graphHierarchy").checked'),false);
+ assert.equal(await ev('document.querySelectorAll("[data-graph-unit]").length'),1,"parent links excluded by default");
+ await click('#graphHierarchy');await wait('!!document.querySelector("[data-graph-unit=activity]")','parent hierarchy optional');
+ assert.equal(await ev('!!document.querySelector("[data-unit=activity]")'),false,"graph can see collapsed descendants without expanding canvas");
+ await ev('document.querySelector("#graphDepth").value="5";document.querySelector("#graphDepth").dispatchEvent(new Event("change",{bubbles:true}))');
+ await ev('document.querySelector("[data-graph-unit=activity]").dispatchEvent(new MouseEvent("click",{bubbles:true}))');
+ await wait('document.querySelector("#graphPanel").dataset.center==="activity"&&document.querySelector(".unitGraphCenter").dataset.graphUnit==="activity"','recenter on another Unit');
+ assert.equal(await ev('document.querySelector("#graphDepth").value'),"5","recenter preserves exploration depth");
+ assert.equal(await ev('document.querySelector("#inspector h2").textContent'),"Activity");assert.equal(await ev('document.querySelector("#inspector .insTabs [aria-selected=true]").textContent'),"Relations","recentering retains Relations tab");
+ await click('#graphHierarchy');await wait('!!document.querySelector("[data-graph-unit=goal]")&&!document.querySelector("[data-graph-hierarchy]")','ordinary relation graph without hierarchy');
+ assert.equal(await ev('document.querySelectorAll("[data-graph-unit=goal]").length'),1);
+ assert.equal(await ev('document.querySelector("#graphPanel [data-relation=r8]")!==null'),true,"actual directed relation identified");
+ assert.equal(await ev('getComputedStyle(document.querySelector(".unitGraphStage")).backgroundImage'),"none","Graph does not share Canvas dot pattern");
+ assert.equal(await ev('getComputedStyle(document.querySelector(".unitGraphStage")).backgroundColor'),"rgb(255, 255, 255)","Graph white background");
+ await wait('document.querySelector(".unitGraphRoot").dataset.motion==="settling"','graph settling after hierarchy change');
+ await wait('document.querySelector(".unitGraphRoot").dataset.motion==="idle"','graph animation finishes');
+ // Inspect actual rendered text boxes, not merely the simulated node centers.
+ const graphOverlap=await ev(`(()=>{const root=document.querySelector(".unitGraphRoot");const boxes=[...root.querySelectorAll(".unitGraphNodeCircle,.unitGraphNodeLabel,.unitGraphEdgeLabel:not([hidden])")].map(el=>({kind:el.classList.contains("unitGraphEdgeLabel")?"edge":el.classList.contains("unitGraphNodeLabel")?"name":"node",label:el.textContent,owner:el.closest(".unitGraphNode")?.dataset.graphUnit,r:el.getBoundingClientRect()}));const overlaps=[];for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];if(a.owner&&a.owner===b.owner)continue;if(a.r.left<b.r.right&&a.r.right>b.r.left&&a.r.top<b.r.bottom&&a.r.bottom>b.r.top)overlaps.push([a.kind,a.label,b.kind,b.label])}return overlaps})()`);
+ assert.deepEqual(graphOverlap,[],"visible node and relation text boxes do not overlap in example graph");
+
+ // Hovering a leaf highlights its neighbors and dims unrelated graph objects.
+ await ev('document.querySelector("[data-graph-unit=title]").dispatchEvent(new PointerEvent("pointerover",{bubbles:true,pointerType:"mouse"}))');
+ assert.equal(await ev('document.querySelector(".unitGraphRoot").classList.contains("unitGraphHasFocus")&&document.querySelector("[data-graph-unit=goal]").classList.contains("unitGraphDim")'),true,"neighbor focus");
+ await ev('document.querySelector("[data-graph-unit=title]").dispatchEvent(new PointerEvent("pointerout",{bubbles:true,pointerType:"mouse"}))');
+ const graphGoalBefore=await ev('document.querySelector("[data-graph-unit=goal]").getAttribute("transform")'),graphGoalPoint=await center("[data-graph-unit=goal] .unitGraphNodeCircle");
+ await drag(graphGoalPoint,{x:graphGoalPoint.x+55,y:graphGoalPoint.y+20},0,"left");
+ assert.equal(await ev('document.querySelector("#graphPanel").dataset.center'),"activity","node drag does not recenter");
+ assert.notEqual(await ev('document.querySelector("[data-graph-unit=goal]").getAttribute("transform")'),graphGoalBefore,"node temporarily deflects");
+ await wait('document.querySelector(".unitGraphRoot").dataset.motion==="idle"','drag animation settles');
+ assert.equal(await ev('document.querySelector("[data-graph-unit=goal]").getAttribute("transform")'),graphGoalBefore,"drag returns to automatic geometry");
+
+ assert.equal(await ev('document.querySelector("#save").disabled&&document.querySelector("#reload").disabled&&document.querySelector("#undoModel").disabled&&document.querySelector("#redoModel").disabled'),true,"graph exploration never creates a workspace edit");
+ await click('#graphZoomIn');const graphTransform=await ev('document.querySelector(".unitGraphWorld").getAttribute("transform")');assert.ok(graphTransform.includes("scale("));
+ await chooseInspectorTab('Unit');await click('#inspector .notesEntry');await wait('document.querySelector("#graphPanel").hidden&&!document.querySelector("#notesPanel").hidden','Notes and Graph are mutually exclusive');
+ await openGraph();await wait('!document.querySelector("#graphPanel").hidden&&document.querySelector("#notesPanel").hidden','Graph replaces Notes');assert.equal(await ev('document.querySelector("#graphDepth").value'),"2","new Graph starts at two hops");
+ await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');assert.equal(await ev('document.querySelector("#graphPanel").hidden'),true);
+ // Accessibility: the OS reduced-motion setting skips all settling tweens.
+ await cmd('Emulation.setEmulatedMedia',{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+ await openGraph();await wait('!document.querySelector("#graphPanel").hidden','open reduced-motion graph');
+ assert.equal(await ev('document.querySelector(".unitGraphRoot").dataset.motion'),"idle");
+ await ev('document.querySelector("#graphDepth").value="3";document.querySelector("#graphDepth").dispatchEvent(new Event("change",{bubbles:true}))');
+ assert.equal(await ev('document.querySelector(".unitGraphRoot").dataset.motion'),"idle");
+ await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
+ await cmd('Emulation.setEmulatedMedia',{features:[]});
+ // The large-neighborhood guard reports complete counts, then displays all
+ // nodes upon explicit confirmation rather than silently omitting any.
+ assert.deepEqual(await ev(`(()=>{const host=document.createElement("div");host.style.cssText="position:absolute;left:-10000px;width:800px;height:500px";document.body.append(host);const model={units:Array.from({length:352},(_,i)=>({id:String(i),name:"Example "+i,type:"Example"})),relations:Array.from({length:351},(_,i)=>({id:String(i),from:"0",to:String(i+1),type:"links"}))};const mounted=mountUnitGraph(graphRuntime,{host,model,state:{centerId:"0",depth:2,hierarchy:false,relationType:""},t:(key,params={})=>key.replace(/\\{(\\w+)\\}/g,(_,name)=>params[name]??name),onCenter(){},guard:()=>true});try{const before=[!host.querySelector(".unitGraphWarning").hidden,host.querySelectorAll("[data-graph-unit]").length,host.querySelector(".unitGraphWarning p").textContent.includes("352")];host.querySelector("#graphRenderAnyway").click();return [...before,host.querySelector(".unitGraphWarning").hidden,host.querySelectorAll("[data-graph-unit]").length]}finally{mounted.dispose();host.remove()}})()`),[true,0,true,true,352]);
+
+ await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
+
+
+ assert.equal(await ev('document.querySelector("#autoLayout svg").innerHTML!==document.querySelector("#newRelation svg").innerHTML&&document.querySelectorAll("#autoLayout svg rect").length===4'),true,"distinct arrangement icon");
+ assert.equal(await ev('document.querySelector("#renderer svg").innerHTML!==document.querySelector("#newRelation svg").innerHTML'),true,"distinct canvas renderer icon");
+ const blank=await ev('(()=>{const r=document.querySelector(".canvas").getBoundingClientRect();for(let y=r.top+85;y<r.bottom-95;y+=12)for(let x=r.left+40;x<r.right-80;x+=12){const e=document.elementFromPoint(x,y);if(e?.closest(".canvas")&&!e.closest(".node,.edgehit,.edgeLabel,.edgeControl"))return {x,y}}return null})()');assert.ok(blank);
+ const cameraBefore=await ev('document.querySelector(".plane").style.transform');await drag(blank,{x:blank.x+35,y:blank.y+25},0,"left");assert.equal(await ev('document.querySelector(".plane").style.transform'),cameraBefore,"left blank drag selects instead of panning");
+ await drag(blank,{x:blank.x+35,y:blank.y+25});assert.notEqual(await ev('document.querySelector(".plane").style.transform'),cameraBefore,"right blank drag pans canvas");assert.equal(await ev('!!document.querySelector(".canvasMenu")'),false);await click('#fit');
+
+ await click('#unitList');await wait('document.querySelector("#inspector").textContent.includes("Workspace units")','direct Units');await click('#schemas');await wait('document.querySelector("#inspector").textContent.includes("Types")','direct Types');await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
+ const pos=id=>ev('(()=>{const n=document.querySelector("[data-frame="+JSON.stringify('+JSON.stringify(id)+')+"]");return [n.style.left,n.style.top]})()');
+ const p0=await pos('primary:product');await drag(await center('[data-unit=product] .nodeName'),{x:(await center('[data-unit=product] .nodeName')).x+45,y:(await center('[data-unit=product] .nodeName')).y+35});assert.deepEqual(await pos('primary:product'),p0);
+ await click('[data-unit=product] .expander');await wait('!!document.querySelector("[data-unit=activity]")','locked expand');assert.equal(await ev('document.querySelector("#save").disabled'),true);
+ await click('#mode');await selectFrame('primary:activity');await ev('(()=>{const e=document.querySelector("#inspector input");e.value="Activity revised";e.dispatchEvent(new Event("input",{bubbles:true}))})()');
+ await wait('document.querySelector("[data-unit=activity] .nodeName").textContent==="Activity revised"','semantic edit with layout locked');assert.equal(await ev('!document.querySelector("#inspector .graphEntry")&&!document.querySelector("#inspector .drillAction")'),true,"editing Unit tab excludes Graph and drill");await openGraph();await wait('document.querySelector("#graphPanel h2").textContent==="Activity revised · Graph"','graph uses unsaved semantic changes in editing mode');await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');assert.equal(await ev('document.querySelector("#layoutLock").getAttribute("aria-pressed")'),"true");
+ await click('#mode');await click('#layoutLock');await selectFrame('primary:activity');
+ await ev('document.querySelector("[data-unit=goal]").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",shiftKey:true,bubbles:true}))');await wait('document.querySelectorAll(".node.selected").length===2&&document.querySelector("#inspector").hidden','multi select still hides inspector');
+ const leftPoint=await exposed('primary:activity'),beforeLeft=await pos('primary:activity');await drag(leftPoint,{x:leftPoint.x+30,y:leftPoint.y+20},0,"left");assert.deepEqual(await pos('primary:activity'),beforeLeft,"left drag selects without moving node");await selectFrame('primary:activity');await ev('document.querySelector("[data-unit=goal]").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",shiftKey:true,bubbles:true}))');
+ const multiBefore=[await pos('primary:activity'),await pos('primary:goal')],multiPoint=await exposed('primary:activity');assert.ok(multiPoint);await drag(multiPoint,{x:multiPoint.x+32,y:multiPoint.y+28});assert.notDeepEqual(await pos('primary:activity'),multiBefore[0]);assert.notDeepEqual(await pos('primary:goal'),multiBefore[1]);await click('#undoModel');await wait('document.querySelector("#status").textContent==="Workspace undone"','undo multi drag');assert.deepEqual(await pos('primary:activity'),multiBefore[0]);assert.deepEqual(await pos('primary:goal'),multiBefore[1]);
+ await selectFrame('primary:activity');await textClick('#inspector button','Layout');await textClick('#inspector button','Duplicate in View');await wait('document.querySelectorAll("[data-unit=activity]").length===2','layout editing with semantic locked');
+ const ref=await ev('document.querySelector("[data-unit=activity][data-frame^=ref]").dataset.frame');
+ await wait('document.querySelectorAll(".edgeLine[data-relation=r8]").length===2','duplicate relation projections');
+ await selectFrame(ref);await textClick('#inspector button','Layout');await textClick('#inspector button','Remove from View');await wait('!!document.querySelector(".appDialog")','remove display confirmation');await textClick('.appDialog button','Remove');await wait('document.querySelectorAll("[data-unit=activity]").length===1','remove reference only');await click('#undoModel');await wait('document.querySelectorAll("[data-unit=activity]").length===2','undo display removal');
+
+ await selectFrame(ref);await textClick('#inspector button','Layout');await ev('(()=>{const e=document.querySelector("#inspector input[type=color]");e.value="#059669";e.dispatchEvent(new Event("change",{bubbles:true}))})()');
+ await click('#newFrame');await wait('!!document.querySelector(".appDialog")','create Group');await textClick('.appDialog button','Create');await wait('!!document.querySelector(".auxFrame")','group created');
+ const group=await ev('document.querySelector(".auxFrame").dataset.frame');await selectFrame(group);assert.equal(await ev('document.querySelector("#inspector input[type=text]").readOnly'),false);await ev('(()=>{const e=document.querySelector("#inspector input[type=text]");e.value="Example group";e.dispatchEvent(new Event("change",{bubbles:true}))})()');
+ await wait('document.querySelector(".auxFrame .nodeName").textContent==="Example group"','group rename while semantic locked');
+ await click('#fit');const groupTarget=await exposed(group),refSource=await exposed(ref);assert.ok(groupTarget&&refSource);await drag(refSource,groupTarget,2);await wait('document.querySelector("[data-frame="+JSON.stringify('+JSON.stringify(ref)+')+"]").dataset.parentFrame==='+JSON.stringify(group),'Ctrl group membership without semantic edit');
+
+ // View management independent of either lock.
+ await click('#layoutLock');const firstTab=await ev('document.querySelector("#viewTabs [aria-selected=true]").textContent');await ev('document.querySelector("#viewTabs button").dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,clientX:150,clientY:90}))');await textClick('.viewMenu button','Rename');await wait('!!document.querySelector(".appDialog")','view rename prompt');await ev('document.querySelector(".appDialog input").value="Renamed Overview"');await textClick('.appDialog button','Rename');await wait('document.querySelector("#viewTabs button").textContent==="Renamed Overview"','independent view rename');
+ await ev('document.querySelector("#viewTabs button").dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,clientX:150,clientY:90}))');await textClick('.viewMenu button','Settings');assert.equal(await ev('!!document.querySelector("#inspector input")&&!document.querySelector("#inspector input").readOnly'),true);
+ // Navigate and then undo: restore the view context, even when both modes locked.
+ await ev('document.querySelectorAll("#viewTabs button")[1].click()');await wait('document.querySelectorAll("#viewTabs button")[1].getAttribute("aria-selected")==="true"','other view');await click('#undoModel');await wait('document.querySelector("#viewTabs button").textContent==='+JSON.stringify(firstTab),'undo across views');assert.equal(await ev('document.querySelector("#viewTabs button").getAttribute("aria-selected")'),"true");
+ await click('#redoModel');await wait('document.querySelector("#viewTabs button").textContent==="Renamed Overview"','redo view rename');
+ // Auto layout is one reversible change and does not alter semantic state.
+ await click('#layoutLock');await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');await click('#autoLayout');await wait('document.querySelector("#status").textContent==="Auto layout applied"','auto layout');await click('#undoModel');await wait('document.querySelector("#status").textContent==="Workspace undone"','undo auto layout');await click('#redoModel');await wait('document.querySelector("#status").textContent==="Workspace redone"','redo auto layout');
+ await click('#layoutLock');await click('#mode');await selectFrame('primary:activity');await textClick('#inspector button','Unit');
  await click('#inspector .notesEntry');await wait('!document.querySelector("#notesPanel").hidden','desktop Notes panel');assert.equal(await ev('!!document.querySelector(".notesHead .notesModes")'),true);assert.equal(await ev('!!document.querySelector("#inspector > .insSticky .insTabs")'),true);
  // Multiple independent diagrams mixed with ordinary Markdown; one invalid diagram
  // must not break later diagrams or change persisted source.
@@ -135,106 +176,30 @@ try{
  await wait('!![...document.querySelectorAll(".notesDiagramError")].find(e=>e.textContent.includes("incomplete code fence"))','unfinished Mermaid fence fallback');
  await editNotes(mixedNotes);
  await wait('document.querySelectorAll(".notesDiagram[data-diagram-state=rendered] > svg").length===2','rerender mixed notes after editing');
- await click('#notesPanel .notesHead button[aria-label="Close Notes"]');
- assert.equal(store.has('model.json'),false);
- await click('#save');await until(()=>store.has('model.json'),'save semantic edit');
- assert.equal(modelStored().units.find(u=>u.id==='activity').name,'Activity revised');
- assert.equal(modelStored().units.find(u=>u.id==='activity').notes,mixedNotes);
- const modelVersion=store.get('model.json').etag;
- await selectFrame(ref);await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Delete",bubbles:true}))');
- assert.equal(await ev('document.querySelectorAll("[data-unit=activity]").length'),2,"read-only deletion blocked");
- assert.equal(await ev('!!document.querySelector(".appDialog")'),false);
- await click('#mode');await selectFrame(ref);await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Delete",bubbles:true}))');
- await wait('!!document.querySelector(".appDialog")','delete confirmation');
- await textClick('.appDialog button','Cancel');
- assert.equal(await ev('document.querySelectorAll("[data-unit=activity]").length'),2);
- await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Delete",bubbles:true}))');
- await textClick('.appDialog button','Remove');
- await wait('document.querySelectorAll("[data-unit=activity]").length===1','remove reference without Unit delete');
- await click('#undoLayout');await wait('document.querySelectorAll("[data-unit=activity]").length===2','undo reference removal');
- const geometry=await ev('Object.fromEntries([...document.querySelectorAll(".node")].map(n=>[n.dataset.frame,[n.style.left,n.style.top]]))');
- await selectFrame('primary:activity');await textClick('#inspector button','Layout');await textClick('#inspector button','Remove from View');await textClick('.appDialog button','Remove');
- await wait(`!document.querySelector('[data-frame="primary:activity"]')`,'remove instance');
- const retained=await ev('Object.fromEntries([...document.querySelectorAll(".node")].map(n=>[n.dataset.frame,[n.style.left,n.style.top]]))');for(const [id,xy] of Object.entries(retained))assert.deepEqual(xy,geometry[id],"retained frame moved: "+id);
- await click('#undoLayout');await wait(`!!document.querySelector('[data-frame="primary:activity"]')`,'undo removal');
- assert.equal(await ev('document.querySelector("#redoLayout").disabled'),false);
- await click('#restoreLayout');assert.equal(await ev('document.querySelector("#undoLayout").disabled&&document.querySelector("#redoLayout").disabled'),true,"restore clears both histories");await click('#cancelEdit');
- await click('#newFrame');await wait('!!document.querySelector(".appDialog")','visual frame dialog');
- await textClick('.appDialog button','Create');
- await wait('!!document.querySelector(".auxFrame")','visual frame created');
- const group=await ev('document.querySelector(".auxFrame").dataset.frame');
- assert.equal(await ev('document.querySelector(".auxFrame .frameQuick")'),null,"no virtual-frame-specific on-canvas actions");
- await selectFrame(group);assert.equal(await ev('document.querySelector("#inspector input[type=text]").readOnly'),true,"frame name read-only outside Edit mode");
- await click("#mode");await selectFrame(group);await ev('(()=>{const e=document.querySelector("#inspector input[type=text]");e.value="Example group";e.dispatchEvent(new Event("change",{bubbles:true}))})()');
- await wait('document.querySelector(".auxFrame .nodeName").textContent==="Example group"','frame renamed in inspector');assert.equal(await ev('document.querySelector("#modelState").textContent'),"Editing");await click("#cancelEdit");
- await selectFrame(ref);await textClick('#inspector button','Layout');assert.equal(await ev('document.querySelector("#inspector").textContent.includes("View parent")'),false);
- await click("#fit");const groupTarget=await exposed(group),refSource=await exposed(ref);assert.ok(groupTarget&&refSource,"exposed grouping source and target");await drag(refSource,groupTarget,2);
- await wait('document.querySelector("[data-frame="+JSON.stringify('+JSON.stringify(ref)+')+"]").dataset.parentFrame==='+JSON.stringify(group),'Ctrl drag into virtual frame');
- await click('#saveLayout');await until(()=>layoutStored().frames[ref]?.parentFrameId===group,'reference independently grouped');
- assert.equal(store.get('model.json').etag,modelVersion,'all frame edits are Layout-only');
+ await click('#notesPanel .notesHead button[aria-label="Close Notes"]');await click('#save');await until(()=>store.has('workspace-v1.json'),'single workspace save');
+ assert.equal(modelStored().units.find(u=>u.id==='activity').name,'Activity revised');assert.equal(modelStored().units.find(u=>u.id==='activity').notes,mixedNotes);
+ assert.equal(layoutStored().frames[ref]?.color,"#059669");assert.equal(layoutStored().frames[group]?.title,"Example group");
+ await wait('document.querySelector("#save").disabled','saved clean');assert.equal(await ev('document.querySelector("#undoModel").disabled&&document.querySelector("#redoModel").disabled&&document.querySelector("#reload").disabled'),true,"successful save clears both histories and disables Reload");
+ // Import only replaces the local working model. It is one undoable operation.
+ const beforeImport=store.get('workspace-v1.json').etag, imported=structuredClone(modelStored());imported.units.find(u=>u.id==='activity').name='Imported activity';
+ const sendImport=raw=>ev('(()=>{const dt=new DataTransfer();dt.items.add(new File(['+JSON.stringify(JSON.stringify(raw))+'],"model.json",{type:"application/json"}));const input=document.querySelector("#import");input.files=dt.files;input.dispatchEvent(new Event("change",{bubbles:true}))})()');
+ await click('#mode');assert.equal(await ev('document.querySelector("#importButton").disabled'),true,"semantic lock disables import");await sendImport(imported);await pause(100);assert.equal(await ev('!!document.querySelector(".appDialog")'),false,"read-only file change rejected");
+ await click('#mode');assert.equal(await ev('document.querySelector("#importButton").disabled'),false);await sendImport(imported);await wait('!!document.querySelector(".appDialog")','import confirmation');await textClick('.appDialog button','Cancel');assert.equal(store.get('workspace-v1.json').etag,beforeImport);
+ await sendImport(imported);await wait('!!document.querySelector(".appDialog")','import confirmation');await textClick('.appDialog button','Import');await wait('document.querySelector("#status").textContent.includes("Imported locally")','import local only');assert.equal(store.get('workspace-v1.json').etag,beforeImport);assert.equal(modelStored().units.find(u=>u.id==='activity').name,'Activity revised');assert.equal(await ev('document.querySelector("#save").disabled'),false);
+ const second=structuredClone(imported);second.units.find(u=>u.id==='activity').name='Temporary second import';await sendImport(second);await wait('!!document.querySelector(".appDialog")','second import confirmation');await textClick('.appDialog button','Import');await wait('document.querySelector("#status").textContent.includes("Imported locally")','second import local');await click('#undoModel');await wait('document.querySelector("#status").textContent==="Workspace undone"','undo replaces import snapshot');assert.equal(await ev('!document.querySelector("#undoModel").disabled&&!document.querySelector("#redoModel").disabled'),true,"both histories pending");
+ failNextPut=true;await click('#save');await wait('!document.querySelector("#save").disabled&&document.querySelector("#status").textContent.includes("Synthetic save failure")','failed save');assert.equal(await ev('!document.querySelector("#undoModel").disabled&&!document.querySelector("#redoModel").disabled'),true,"failed save preserves history");assert.equal(store.get('workspace-v1.json').etag,beforeImport);
+ await click('#save');await until(()=>modelStored().units.find(u=>u.id==='activity').name==='Imported activity','explicit Save submits import');await wait('document.querySelector("#save").disabled&&document.querySelector("#undoModel").disabled&&document.querySelector("#redoModel").disabled','successful import save clears both histories');assert.equal(layoutStored().frames[ref]?.color,"#059669","compatible layout retained by model-only import");
 
- // Route a relation endpoint to the reference without changing its underlying Unit.
- await ev('[...document.querySelectorAll(".edgeLine[data-relation=r8]")].find(e=>e.dataset.fromFrame==="primary:activity").nextSibling.dispatchEvent(new MouseEvent("click",{bubbles:true}))');
- await wait('document.querySelectorAll("circle.edgeControl").length===2','relation endpoint controls');
- await drag(await center("circle.edgeControl"),await center('[data-frame="'+ref+'"] .nodeName'));
- await click("#saveLayout");await until(()=>layoutStored().edges.r8?.fromFrameId===ref,'endpoint rebound to reference');
- assert.equal(store.get('model.json').etag,modelVersion,'rebind same Unit is Layout-only');
- // Ctrl dragging a primary to another Unit edits the semantic parent; undo restores composition.
- await click("#mode");
- await click("#fit");
- await selectFrame('primary:activity');
- // Drop onto an exposed point of the virtual frame, not an overlapping Unit.
- const groupPoint=await ev(`(()=>{const n=document.querySelector('[data-frame='+JSON.stringify(${JSON.stringify(group)})+']'),r=n.getBoundingClientRect();for(let y=Math.max(r.top+6,120);y<Math.min(r.bottom-6,innerHeight-45);y+=8)for(let x=Math.max(r.left+6,5);x<Math.min(r.right-6,innerWidth-5);x+=8)if(document.elementFromPoint(x,y)?.closest('[data-frame]')===n)return {x,y};return null})()`);
- assert.ok(groupPoint,"exposed virtual frame drop target");
- await drag(await center('[data-frame="primary:activity"] .nodeName'),groupPoint,2);
- await wait('document.querySelector("#status").textContent.includes("Visual parent updated")','Ctrl drop into virtual frame is Layout-only');
- assert.equal(await ev('document.querySelector("#modelState").textContent'),"Editing");
- await selectFrame('primary:activity');await textClick('#inspector button','Unit');
- assert.equal(await ev('[...document.querySelectorAll("#inspector label")].find(l=>l.textContent.startsWith("Unit parent")).querySelector("select").value'),"product");
- await textClick('#inspector button','Layout');
- assert.equal(await ev('[...document.querySelectorAll(".node")].find(e=>e.dataset.frame==="primary:activity").dataset.parentFrame'),group);
- assert.equal(await ev('document.querySelector("#inspector").textContent.includes("View parent")'),false);
- await click('#undoLayout');await selectFrame('primary:activity');
- const dragSource=await center('[data-frame="primary:activity"] .nodeName'),dragTarget=await center('[data-frame="primary:goal"] .nodeName');
- const hits=point=>ev('document.elementsFromPoint('+point.x+','+point.y+').map(e=>({tag:e.tagName,frame:e.closest("[data-frame]")?.dataset.frame,cls:e.className?.baseVal??e.className})).slice(0,6)');
- console.log("Synthetic Ctrl drag hit test",dragSource,dragTarget,await hits(dragSource),await hits(dragTarget));
- await drag(dragSource,dragTarget,2);
- console.log("Synthetic Ctrl drag result",await ev('document.querySelector("#status").textContent'),await ev('document.querySelector("#modelState").textContent'));
- await wait('document.querySelector("#modelState").textContent.includes("Unsaved")','Ctrl drag structural change');
- await selectFrame('primary:activity');await textClick('#inspector button','Unit');
- assert.match(await ev('document.querySelector("#inspector").textContent'),/Unit parent/);
- assert.equal(await ev('[...document.querySelectorAll("#inspector label")].find(l=>l.textContent.startsWith("Unit parent")).querySelector("select").value'),"goal");
- await click("#undoModel");await wait('document.querySelector("#modelState").textContent==="Editing"','undo semantic parent');
- await selectFrame(group);await textClick('#inspector button','Delete Frame');await wait('!!document.querySelector(".appDialog")','virtual frame deletion requires confirmation');
- await textClick('.appDialog button','Cancel');assert.equal(await ev('!!document.querySelector(".auxFrame")'),true);
- await textClick('#inspector button','Delete Frame');await textClick('.appDialog button','Delete');await wait('!document.querySelector(".auxFrame")','delete only virtual frame');assert.equal(await ev('document.querySelectorAll("[data-unit=activity]").length'),2);
- await click('#undoLayout');await wait('!!document.querySelector(".auxFrame")','undo virtual frame deletion');
- await click("#cancelEdit");
- await click('[data-unit=product] .drill');
- await wait('document.querySelector("#crumbs").textContent.includes("Example Platform")','semantic drill');
- assert.equal(await ev('!!document.querySelector("[data-unit=title]")'),false);
- assert.equal(await ev('!!document.querySelector("[data-unit=activity]")'),true);
- await textClick('#renderer button','Table');await wait('!!document.querySelector("#work table")','table renderer');
- await textClick('#renderer button','Tree');await wait('!!document.querySelector("#work details")','tree renderer');
- await textClick('#renderer button','Canvas');await wait('!!document.querySelector("#work .canvas")','canvas renderer');
- await click('#mode');await click('#newUnit');await wait('!document.querySelector("#inspector").hidden','new unit in scope');
- await ev('(()=>{const e=document.querySelector("#inspector input");e.value="Example module";e.dispatchEvent(new Event("input",{bubbles:true}))})()');
- await click('#save');await until(()=>modelStored().units.some(u=>u.name==='Example module'),'save created unit');
- assert.equal(modelStored().units.find(u=>u.name==="Example module").parentId,"product");
- // The model write is asynchronous; model-bound geometry becomes savable only after completion.
- await wait('!document.querySelector("#mode").hidden','model save finished');
- if(!await ev('document.querySelector("#saveLayout").disabled'))await click('#saveLayout');
- await wait('document.querySelector("#saveLayout").disabled','scope layout saved');
- await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
- await wait('innerWidth<=760','narrow viewport');
- await selectFrame('primary:activity');await wait('!document.querySelector("#inspector").hidden','mobile inspector');await textClick('#inspector button','Unit');await click('#inspector .notesEntry');await wait('!document.querySelector("#notesPanel").hidden','mobile full screen Notes');assert.equal(await ev('getComputedStyle(document.querySelector("#notesPanel")).position'),"fixed");await wait('document.querySelectorAll(".notesDiagram[data-diagram-state=rendered] > svg").length===2','mobile mixed Mermaid preview');assert.equal(await ev('document.querySelector(".notesPreview").scrollWidth<=document.querySelector(".notesPreview").clientWidth+1'),true,"no full-note horizontal overflow");await click('#notesPanel .notesHead button[aria-label="Close Notes"]');
- await cmd('Emulation.clearDeviceMetricsOverride');
- await ev('document.querySelector("#workspace").value="verinasci";document.querySelector("#workspace").dispatchEvent(new Event("change",{bubbles:true}))');
- await wait('location.search.includes("verinasci") || !!document.querySelector(".appDialog")','workspace switch or confirmation');
- if(await ev('!!document.querySelector(".appDialog")')){assert.match(await ev('document.querySelector(".appDialog").textContent'),/Switch workspace/);await textClick('.appDialog button','Switch')}
- await wait('location.search.includes("verinasci") && document.querySelector("#count").textContent.startsWith("0 Units")','isolated workspace');
- assert.equal(await ev('!!document.querySelector("[data-unit=activity]")'),false);
- assert.deepEqual(errors,[]);console.log('Chromium experience checks passed: frame identity, layout isolation, edit, hide/restore, undo, scope, renderers and mobile.');
-
+ // Restore local draft and history across a refresh; locks are reset.
+ await selectFrame('primary:activity');await ev('(()=>{const e=document.querySelector("#inspector input");e.value="Local draft activity";e.dispatchEvent(new Event("input",{bubbles:true}))})()');await wait('document.querySelector("[data-unit=activity] .nodeName").textContent==="Local draft activity"','draft edit');await pause(400);const oldOrigin=await ev('performance.timeOrigin');await cmd('Page.reload');await wait('performance.timeOrigin!=='+oldOrigin+'&&document.querySelector("[data-unit=activity] .nodeName")?.textContent==="Local draft activity"','local draft restored');assert.equal(await ev('document.querySelector("#mode").getAttribute("aria-pressed")'),"false");assert.equal(await ev('document.querySelector("#layoutLock").getAttribute("aria-pressed")'),"true");
+ // Another client wins a whole-workspace save. Focus check exposes persistent conflict.
+ const savedObj=store.get('workspace-v1.json'),remote=JSON.parse(savedObj.body);remote.model.units.find(u=>u.id==='activity').name='Remote activity';store.set('workspace-v1.json',{etag:String(++counter),body:JSON.stringify(remote)});await ev('window.dispatchEvent(new Event("focus"))');await wait('!document.querySelector("#conflictReload").hidden','remote updated warning');assert.equal(await ev('document.querySelector("#save").disabled'),true);
+ await click('#conflictReload');await textClick('.appDialog button','Reload');await wait('document.querySelector("[data-unit=activity] .nodeName")?.textContent==="Remote activity"','reload latest online version');assert.equal(await ev('document.querySelector("#undoModel").disabled'),true);
+ await selectFrame('primary:product');await chooseInspectorTab('Relations');await click('#inspector .drillAction');await wait('document.querySelector("#crumbs").textContent.includes("Example Platform")','semantic drill');assert.equal(await ev('!!document.querySelector("[data-unit=title]")'),false);
+ await textClick('#renderer button','Table');await wait('!!document.querySelector("#work table")','table renderer');await textClick('#renderer button','Tree');await wait('!!document.querySelector("#work details")','tree renderer');await textClick('#renderer button','Canvas');await wait('!!document.querySelector("#work .canvas")','canvas renderer');
+ await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await wait('innerWidth<=760','narrow viewport');await selectFrame('primary:activity');await wait('!document.querySelector("#inspector").hidden','mobile inspector');await openGraph();await wait('!document.querySelector("#graphPanel").hidden&&!!document.querySelector("[data-graph-unit=title]")','graph spans Workspace beyond active drill-down');assert.equal(await ev('Math.round(document.querySelector("#graphPanel").getBoundingClientRect().width)===innerWidth&&getComputedStyle(document.querySelector("#graphPanel")).position==="fixed"'),true,"mobile Graph fullscreen");await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');await cmd('Emulation.clearDeviceMetricsOverride');
+ await click('#mode');await selectFrame('primary:activity');await chooseInspectorTab('Unit');await ev('(()=>{const e=document.querySelector("#inspector input");e.value="Discard this";e.dispatchEvent(new Event("input",{bubbles:true}))})()');await ev('document.querySelector("#workspace").value="verinasci";document.querySelector("#workspace").dispatchEvent(new Event("change",{bubbles:true}))');await wait('!!document.querySelector(".appDialog")','dirty switch confirmation');await textClick('.appDialog button','Cancel');assert.equal(await ev('document.querySelector("#workspace").value'),"example");await ev('document.querySelector("#workspace").value="verinasci";document.querySelector("#workspace").dispatchEvent(new Event("change",{bubbles:true}))');await textClick('.appDialog button','Discard & Switch');await wait('location.search.includes("verinasci") && document.querySelector("#count").textContent.startsWith("0 Units")','isolated workspace switch');
+ assert.deepEqual(errors,[]);console.log('Chromium workspace checks passed: localization, menu order, Reload state, mouse selection/panning, locks, group/reference, view tabs, cross-view history, auto layout, Notes, Unit Graph, draft, import, save boundary, conflict, drill, renderers and responsive inspector.');
 }finally{ws?.close();chrome.kill('SIGTERM');await Promise.race([new Promise(r=>chrome.once('exit',r)),pause(3000)]);server.closeAllConnections();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200})}
+
 
