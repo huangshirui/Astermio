@@ -16,7 +16,7 @@ Frame integration must not regress current edit/session, responsive or workspace
 | MOD-04 | Workspace-wide chronological undo/redo spanning semantic, layout and View edits; coalesce typing and restore operation View/scope/selection |
 | MOD-05 | Create Unit at viewport center/current scope; selected primary/reference creates semantic child; selected visual frame creates scope child and visual membership |
 | MOD-06 | Delete real Unit only via explicit semantic delete; clean relations and frame references |
-| MOD-07 | Relation CRUD, Type CRUD, direct Units/Types/Reload/Import/Export toolbar access; Import enabled only for semantic editing, changes local working copy only until Save |
+| MOD-07 | Relation CRUD, Type CRUD, direct Units/Types/Reload/Save toolbar access; ordered Import/Export/Settings/About menu; Import always visible but enabled only for semantic editing, changes local working copy only until Save |
 | VW-01 | View tabs, creation/edit/deletion independent of both locks; Rename and Settings via tab context menu; renderer switch; filters shared by expand and drill |
 | VW-02 | Independent layouts per workspace/view/scope; preserve unsaved caches on View navigation; switching Workspace with unsaved changes requires explicit discard |
 | VW-03 | Configure semantic hierarchy display, independent of semantic parent |
@@ -28,16 +28,16 @@ Frame integration must not regress current edit/session, responsive or workspace
 | FRM-06 | Ctrl drag primary into actual Unit changes semantic parent in edit mode; into visual frame only changes layout; reference drag only changes visual parent |
 | FRM-07 | Independent visual parent selector, no visual cycles; parent move carries descendants; dynamic title boundary |
 | FRM-08 | Delete key affects selected visual instance; explicit Delete Unit affects model. No silent semantic deletion |
-| NAV-01 | Pan, zoom, fit, locate, focus, negative coordinates |
+| NAV-01 | Right-drag canvas pan, zoom, fit, locate, focus, negative coordinates; touch pan/pinch unchanged |
 | NAV-02 | Expand in place retains external context; drill uses semantic descendants and same View filters, no external relations; no buttons when no eligible children |
 | NAV-03 | Drill-up restores camera/state; breadcrumbs; no implicit View filter change |
-| SEL-01 | Single/multi/box select, deselect; selected/dragged frames raised |
+| SEL-01 | Left click/drag single/multi/box select, deselect; right-drag frame movement when layout unlocked; selected/dragged frames raised |
 | REL-01 | Drag anchor to Unit creates Relation in edit cache, visible under current View; no silent filter change |
 | REL-02 | Drag anchor to blank creates Unit and Relation at release point; one Model undo |
 | REL-03 | Dynamic anchors, edge selection/delete, reverse direction, endpoint replacement |
 | REL-04 | Edge layout binds a Relation to particular Frame endpoints; default once per relation; move to same Unit's reference is Layout-only |
 | REL-05 | Orthogonal obstacle avoidance, lane separation, label avoidance and manual label placement |
-| LAY-01 | Layout locked on startup, independent of semantic edit toggle; Workspace Save commits model and all layouts atomically; successful Save clears Undo/Redo, failed Save preserves them; Reload discards draft and clears history |
+| LAY-01 | Layout locked on startup, independent of semantic edit toggle; Workspace Save commits model and all layouts atomically; successful Save clears Undo/Redo, failed Save preserves them; Reload discards draft and clears history; disabled when clean except when online version is stale |
 | LAY-02 | One unified Workspace undo/redo; one drag or auto-layout operation per entry; restore operation context; locks do not prevent history navigation |
 | LAY-03 | Density, edge visibility, colors, size, collapsed state; no semantic changes |
 | UI-01 | No visible version; toolbar groups, View tabs, canvas controls, menu layering/outside close |
@@ -46,6 +46,7 @@ Frame integration must not regress current edit/session, responsive or workspace
 | UI-04 | Unit identity separate from properties; text areas auto-grow, manual vertical resize, wrap long URLs |
 | UI-05 | Application dialogs, no native alert/confirm/prompt; browser beforeunload exception; consistent select arrow padding |
 | UI-06 | Canvas/Table/Tree remain usable; relations independently queryable; no giant child/relation list in main inspector |
+| UI-08 | Resource-based interface language packs, English default and Simplified Chinese; language in a central Settings dialog, browser-local preference independent of Workspace data |
 | UI-07 | Unit Notes preserve Markdown source; multiple Mermaid fenced blocks render alongside other Markdown, with independent error fallback; no model/layout changes for rendering |
 | DATA-01 | Legacy Model/Layout read-only audit and dry run; preserve IDs, property content, ordinary Relation IDs and metadata; explicit containment conversion approval |
 | DATA-02 | Preserve layouts, group membership, anchors, labels and old frame definitions; never overwrite original on dry run |

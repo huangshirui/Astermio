@@ -36,12 +36,25 @@ Undo / Redo. A successful Save clears both histories; a failed Save preserves
 local edits and history. Reload discards local edits and history
 after confirmation. Unsaved data and history are kept in browser IndexedDB,
 with separate draft sessions for concurrent tabs. Browser storage is not a
-backup and may be cleared by the user or browser. Units, Types, Reload, Import
-and Export are directly accessible from the Workspace toolbar. Import is only
-enabled during semantic editing and replaces the local working model without
+backup and may be cleared by the user or browser. Units, Types, Reload and Save
+are directly accessible from the Workspace toolbar. Reload is disabled when
+clean, unless the online version changed. The More menu contains Import, Export,
+Settings and About in that order. Import is always visible but only
+enabled during data editing and replaces the local working model without
 writing the remote version. Model-only JSON remains supported and retains
 compatible existing layouts; a workspace envelope can include explicit layouts.
 Export remains available while browsing.
+
+The data toggle reads Read-only / Editing independently of the Layout lock.
+On a desktop, left-click selects and left-drag on empty canvas box-selects.
+Right-drag pans the canvas, or moves a frame/selection with Layout unlocked.
+Ctrl + right-drag changes parent membership under the existing edit rules.
+Connection and resize handles remain direct controls. Touch pan/pinch is unchanged.
+
+Interface strings use the locale catalog in `ui-locales.mjs` (English default,
+Simplified Chinese). Register an additional locale with its native display name
+and translated messages; missing strings fall back to English. The language
+preference is browser-local, not part of a Workspace or its saved model.
 
 The `/api/experience/workspace` endpoint stores a Model and all View/scope
 Layouts in one versioned R2 envelope. A conditional write against the last
