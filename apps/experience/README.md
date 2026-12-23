@@ -35,7 +35,12 @@ current selection (or the current canvas) and participates in unified Workspace
 Undo / Redo. A successful Save clears both histories; a failed Save preserves
 local edits and history. Reload discards local edits and history
 after confirmation. Unsaved data and history are kept in browser IndexedDB,
-with separate draft sessions for concurrent tabs. Browser storage is not a
+with separate draft sessions for concurrent tabs. Both Cloud and GitHub
+workspace switches keep the current draft and history locally (after confirmation
+for unsaved changes); switching never commits the workspace. Notes Markdown and
+the open Notes panel are restored from the draft, with editing locked on entry.
+Type details show individual field definitions in read-only mode; renaming a
+Type uses its inline name field and updates references atomically. Browser storage is not a
 backup and may be cleared by the user or browser. Units, Types, Reload and Save
 are directly accessible from the Workspace toolbar. Reload is disabled when
 clean, unless the online version changed. The More menu contains Import, Export,
