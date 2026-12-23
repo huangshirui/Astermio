@@ -10,6 +10,8 @@ Storage remains independent R2 model and layout objects without synchronization.
 
 Run node apps/experience/test.mjs and node apps/experience/browser-test.mjs. Both use mock R2; Chromium exercises real DOM interactions and workspace switching.
 
+Canvas Compact, Standard and Detailed modes change only the number of visible property rows (up to 0, 2 and 4). Frame geometry, including nested children, duplicates and groups, is independent of the mode. Property rows that do not fit are clipped to the available space; resize the frame or open the inspector to see more.
+
 ## Unit Notes — Markdown diagrams
 
 A Unit's Notes remain a plain Markdown document. Ordinary headings, paragraphs, lists,
