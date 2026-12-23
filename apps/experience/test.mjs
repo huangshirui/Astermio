@@ -1,5 +1,5 @@
 import worker,{selfTest,scopedProject,parentMap,project,validate,visibleRelations,routeEdge} from './worker.mjs';
-import {projectScope, primaryId, emptyLayout, validateModel} from "./frame-domain.mjs";
+import {projectScope, primaryId, emptyLayout, validateModel, renameType} from "./frame-domain.mjs";
 import assert from 'node:assert/strict';
 assert.equal(selfTest(),6);
 const store=new Map();let sequence=0;
@@ -56,3 +56,20 @@ assert.equal((await api('/api/experience/layout?view=fields&scope=activity')).da
 assert.equal((await api('/api/experience/model')).data.version,read.data.version);
 assert.equal((await api('/api/experience/layout?view=fields&scope=activity',{layout:frame('title',20,30,{color:'invalid'}),version:colored.data.version})).status,422);
 console.log('V0.1 domain and HTTP/storage contract tests passed (mock R2).');
+
+const typeFixture={formatVersion:3,units:[{id:"a",name:"A",type:"Example",parentId:null,properties:{field:"value"},defaultColor:"#abcdef"},{id:"b",name:"B",type:"Other",parentId:"a",properties:{}}],relations:[{id:"r",from:"a",to:"b",type:"links",properties:{key:"value"}}],schemas:[{id:"Example",fields:{field:{type:"Text",required:true}},defaultColor:"#abcdef"}],views:[{id:"v",name:"View",types:["Example"],relations:["links"],hierarchy:["links"],relatedOnly:false},{id:"all",name:"All",types:[],relations:[],relatedOnly:false}]};
+const renamed=renameType(typeFixture,"units","Example","Renamed");
+assert.deepEqual(renamed.schemas,[{...typeFixture.schemas[0],id:"Renamed"}]);
+assert.deepEqual(renamed.units[0],{...typeFixture.units[0],type:"Renamed"});
+assert.deepEqual(renamed.views[0].types,["Renamed"]);
+assert.deepEqual(renamed.views[1].types,[]);
+assert.deepEqual(projectScope(renamed,renamed.views[0]).units.map(u=>u.id),projectScope(typeFixture,typeFixture.views[0]).units.map(u=>u.id));
+assert.throws(()=>renameType(typeFixture,"units","Example","Other"),/Type already exists/);
+assert.throws(()=>renameType(typeFixture,"units","Example","  "),/Type name must/);
+assert.equal(renameType(typeFixture,"units","Other","Implicit").units[1].type,"Implicit");
+const relRenamed=renameType(renamed,"relations","links","connects");
+assert.deepEqual(relRenamed.relations,[{...typeFixture.relations[0],type:"connects"}]);
+assert.deepEqual(relRenamed.views[0].relations,["connects"]);
+assert.deepEqual(relRenamed.views[0].hierarchy,["connects"]);
+assert.equal(typeFixture.units[0].type,"Example");
+assert.equal(typeFixture.relations[0].type,"links");
