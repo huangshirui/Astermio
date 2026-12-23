@@ -1,5 +1,7 @@
 # apps/api
 
+> Legacy prototype / design reference. For the current workspace editor, see the root README and docs/github-workspace-storage-v1.md. Planned API/MCP behavior in this document is not a current product feature.
+
 Astermio API / 控制面后端（Control Plane Backend）。
 
 Online Experience V0.3（在线体验 V0.3）开始把本目录从占位边界推进为可运行的 Cloudflare Worker + D1 后端。

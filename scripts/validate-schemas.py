@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate AISR Atlas JSON Schemas and committed examples."""
+"""Validate Astermio legacy JSON Schemas and committed examples."""
 
 from __future__ import annotations
 

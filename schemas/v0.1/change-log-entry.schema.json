@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AISR Atlas V0.1 Change Log Entry",
+  "title": "Astermio Legacy V0.1 Change Log Entry",
   "description": "One attributable semantic mutation against an active Draft.",
   "type": "object",
   "additionalProperties": false,

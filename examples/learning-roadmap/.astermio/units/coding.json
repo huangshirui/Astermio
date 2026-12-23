@@ -1,0 +1,9 @@
+{
+  "id": "coding",
+  "name": "Programming fundamentals",
+  "parentId": null,
+  "properties": {
+    "level": "Beginner"
+  },
+  "type": "Skill"
+}

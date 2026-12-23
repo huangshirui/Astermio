@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AISR Atlas V0.1 Facet",
+  "title": "Astermio Legacy V0.1 Facet",
   "description": "An extensible dimension attached to a Unit. state_class controls whether it belongs to Definition, Runtime State, or Work State.",
   "type": "object",
   "additionalProperties": false,

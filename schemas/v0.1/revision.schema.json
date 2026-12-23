@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AISR Atlas V0.1 Revision",
+  "title": "Astermio Legacy V0.1 Revision",
   "description": "An immutable published semantic snapshot for a Workspace.",
   "type": "object",
   "additionalProperties": false,

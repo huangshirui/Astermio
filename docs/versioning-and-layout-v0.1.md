@@ -1,5 +1,7 @@
 # V0.1 版本、草稿与布局规则
 
+> Legacy prototype / design reference. For the current workspace editor, see the root README and docs/github-workspace-storage-v1.md. Planned API/MCP behavior in this document is not a current product feature.
+
 ## 1. 三层分离
 
 Astermio 星图 V0.1 必须严格区分三类数据：

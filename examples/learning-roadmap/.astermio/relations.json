@@ -1,0 +1,16 @@
+[
+  {
+    "from": "coding",
+    "id": "coding-goal",
+    "properties": {},
+    "to": "goal",
+    "type": "supports"
+  },
+  {
+    "from": "sensor",
+    "id": "sensor-observations",
+    "properties": {},
+    "to": "observations",
+    "type": "supports"
+  }
+]

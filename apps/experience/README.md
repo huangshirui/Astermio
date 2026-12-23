@@ -1,14 +1,8 @@
-# Model Workbench V0.3 (experimental)
+# Astermio workspace editor
 
-The workbench adds an explicit Workspace boundary. The header selects Verinasci or Example. They have independent Units, Relations, Schemas, Views, Layouts and browser preferences. One deployment environment and one R2 bucket remain. Example retains legacy object paths for compatibility; Verinasci uses workspaces/verinasci/. Requests without a workspace select Example. Unknown workspace IDs are rejected. No cross-workspace relation is allowed (endpoint validation operates on the selected model). These are two configured workspaces, not user/tenant ACLs; general workspace creation/management is deferred.
+Workspaces have independent units, relations, types, views, layouts and browser preferences. Create, rename, soft-delete and restore through Workspace management. Cloud storage uses a deployment-level registry, not per-user tenant isolation. GitHub workspaces use the authenticated account and repository permissions. Existing identifiers and storage paths remain compatible.
 
 Canvas edges connect actual visible endpoints only; collapsed descendants do not generate synthetic parent edges. Containment expressed by nested groups need not also be drawn as an edge. Orthogonal routing prefers paths that avoid unrelated node rectangles; it is a heuristic, not guaranteed crossing-free. Dense projections suppress labels except when selected. Visible edges, Selected only and Hide edges are presentation preferences, not changes to Relations. Relation selection and the Inspector remain available. Existing Scope/View/Renderer separation, expand/collapse, drill-down, resize and layout-only dragging remain.
-
-The main UI uses English controls, while model data and saved View names retain their own language. Header workspace selector, canvas-first layout and floating Inspector follow previous Atlas feedback. Published/Draft version lifecycle, Diff, dynamic work/runtime overlays, full automatic layout and general workspace creation are not part of this release.
-
-Storage remains independent R2 model and layout objects without synchronization. The legacy mixed model is split in a one-time migration, preserving existing IDs and user-created Example data. No business product data is modified, and the private real model never enters the public source repository.
-
-Run node apps/experience/test.mjs and node apps/experience/browser-test.mjs. Both use mock R2; Chromium exercises real DOM interactions and workspace switching.
 
 Canvas Compact, Standard and Detailed modes change only the number of visible property rows (up to 0, 2 and 4). Frame geometry, including nested children, duplicates and groups, is independent of the mode. Property rows that do not fit are clipped to the available space; resize the frame or open the inspector to see more.
 
@@ -29,7 +23,7 @@ automatically. The standalone local-storage Preview build (`npm run build:previe
 includes the same Mermaid asset and requires no extra runtime bindings.
 
 
-## Workspace editor preview
+## Workspace editor
 
 Layout and semantic editing start locked independently. View tabs provide a
 context menu for Rename and Settings. Canvas Auto Layout affects only the
@@ -69,8 +63,7 @@ observed ETag commits the entire envelope or rejects a stale revision.
 `/api/experience/workspace-revision` supports lightweight revision polling.
 Legacy reads can project the saved envelope; legacy independent writes are
 rejected after the first envelope save. Legacy loading is read-only until the
-first explicit Save. Production adoption requires separate data migration,
-backup and validation; the preview uses isolated synthetic data.
+first explicit Save. Back up and validate existing data before any future migration. The browser-local preview uses isolated synthetic data.
 
 Run `node apps/experience/workspace.test.mjs` for storage/concurrency contracts
 and `node apps/experience/browser-test.mjs` for editor interactions.
@@ -129,3 +122,13 @@ alongside the unchanged atomic Astermio Cloud snapshot. See
 file format, account/branch boundaries, deployment configuration and known
 limitations. Test with `node apps/experience/github-storage.test.mjs`; the
 fixture uses simulated repositories and credentials, never production data.
+
+## Local preview and tests
+
+Run `npm ci` and `npm run build:preview -- preview-worker.mjs`. To serve the generated Worker locally without another dependency:
+
+```sh
+node --input-type=module -e 'import {createServer} from "node:http"; import worker from "./preview-worker.mjs"; createServer(async (req,res)=>{const r=await worker.fetch(new Request("http://localhost:8787"+req.url));res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()))}).listen(8787,"127.0.0.1")'
+```
+
+Open http://localhost:8787. Browser storage is local to the origin. For regression checks, run `npm run check` and `npm run test:workspace-skill`. Chromium is required for the browser tests.

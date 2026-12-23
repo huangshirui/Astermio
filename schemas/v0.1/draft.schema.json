@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AISR Atlas V0.1 Draft",
+  "title": "Astermio Legacy V0.1 Draft",
   "description": "The single mutable active Definition working copy for a Workspace. Change Log entries are stored/queryable separately.",
   "type": "object",
   "additionalProperties": false,

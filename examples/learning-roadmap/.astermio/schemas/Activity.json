@@ -1,0 +1,8 @@
+{
+  "fields": {
+    "status": {
+      "type": "Text"
+    }
+  },
+  "id": "Activity"
+}

@@ -1,5 +1,7 @@
 # packages/mcp
 
+> Legacy prototype / design reference. For the current workspace editor, see the root README and docs/github-workspace-storage-v1.md. Planned API/MCP behavior in this document is not a current product feature.
+
 面向 ChatGPT 与其他 AI / Agent 的 MCP / Tool（模型上下文协议 / 工具）接口层。
 
 V0.1 原则：

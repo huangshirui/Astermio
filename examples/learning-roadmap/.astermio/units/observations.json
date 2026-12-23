@@ -1,0 +1,9 @@
+{
+  "id": "observations",
+  "name": "Record observations",
+  "parentId": "goal",
+  "properties": {
+    "status": "Planned"
+  },
+  "type": "Activity"
+}

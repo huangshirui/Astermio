@@ -1,0 +1,9 @@
+{
+  "id": "sensor",
+  "name": "Learn sensor basics",
+  "parentId": null,
+  "properties": {
+    "level": "Beginner"
+  },
+  "type": "Skill"
+}

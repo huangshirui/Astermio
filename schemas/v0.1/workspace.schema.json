@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AISR Atlas V0.1 Workspace",
-  "description": "Top-level isolation and lifecycle metadata for one Atlas Workspace.",
+  "title": "Astermio Legacy V0.1 Workspace",
+  "description": "Top-level isolation and lifecycle metadata for one legacy Astermio Workspace.",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AISR Atlas V0.1 Work State",
+  "title": "Astermio Legacy V0.1 Work State",
   "description": "Current human/AI work state for one Unit. Updating it does not create a Definition Revision.",
   "type": "object",
   "additionalProperties": false,

@@ -19,6 +19,8 @@ jobs:
           set -euo pipefail
 
           required_files=(
+            skills/astermio/SKILL.md
+            docs/github-workspace-storage-v1.md
             README.md
             AGENTS.md
             SECURITY.md
@@ -50,7 +52,9 @@ jobs:
         run: python -m pip install --disable-pip-version-check "jsonschema==4.25.1"
 
       - name: Validate Domain Schema V0.1
-        run: python scripts/validate-schemas.py
+        run: |
+          python scripts/validate-schemas.py
+          python scripts/validate-workspace-schema.py
 
       - uses: actions/setup-node@v4
         with:
@@ -62,10 +66,16 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Validate Online Experience V0.3
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
+      - name: Validate workspace skill and example
+        run: npm run test:workspace-skill
+
+      - name: Validate current and legacy editor behavior
         run: npm run test:online
 
-      - name: Build Online Experience V0.3
+      - name: Build legacy Web prototype
         run: npm run build
 
   secret-scan:

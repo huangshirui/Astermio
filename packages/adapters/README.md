@@ -1,5 +1,7 @@
 # packages/adapters
 
+> Legacy prototype / design reference. For the current workspace editor, see the root README and docs/github-workspace-storage-v1.md. Planned API/MCP behavior in this document is not a current product feature.
+
 外部事实源适配器（Adapters）边界。
 
 后续可接入：

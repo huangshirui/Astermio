@@ -1,5 +1,7 @@
 # apps/web
 
+> Legacy prototype / design reference. For the current workspace editor, see the root README and docs/github-workspace-storage-v1.md. Planned API/MCP behavior in this document is not a current product feature.
+
 面向人的 Astermio 星图 Web 客户端。
 
 当前进入 **Online Experience V0.3（在线体验 V0.3）**。Workbench V0.2（工作台 V0.2）已经验证的 Canvas / Draft / Diff / Publish 交互保持不变，本阶段重点是把状态从浏览器本地存储接到 Astermio API + Cloudflare D1。
