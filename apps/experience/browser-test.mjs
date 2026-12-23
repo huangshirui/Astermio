@@ -239,11 +239,11 @@ try{
  assert.equal(await ev('Array.from(document.querySelectorAll(".workspaceDialog select")).some(x=>x.value==="main")'),true);
  await textClick('.workspaceDialog button','Enter public repository address');assert.equal(await ev('Array.from(document.querySelectorAll(".workspaceDialog input")).find(x=>x.placeholder==="owner/repository").getClientRects().length>0'),true);
  // Empty repositories cannot be opened, but creation selects their actual default branch.
- await textClick('.workspaceDialog button','×');ghEmpty=true;await click('#manageWorkspaces');await textClick('.workspaceDialog button','Open from GitHub');
+ await click('.workspaceDialog button[aria-label="Close"]');ghEmpty=true;await click('#manageWorkspaces');await textClick('.workspaceDialog button','Open from GitHub');
  await wait('document.querySelectorAll(".githubRepoList button").length===2',"empty repository lookup");
  await click('.githubRepoList button');await wait('document.querySelector(".workspaceDialog").textContent.includes("This repository is empty")',"empty repo cannot open");
  assert.equal(await ev('[...document.querySelectorAll(".workspaceDialog button")].find(b=>b.textContent==="Open Workspace").disabled'),true);
- await textClick('.workspaceDialog button','×');await click('#manageWorkspaces');await textClick('.workspaceDialog button','New GitHub Workspace');
+ await click('.workspaceDialog button[aria-label="Close"]');await click('#manageWorkspaces');await textClick('.workspaceDialog button','New GitHub Workspace');
  await wait('document.querySelectorAll(".githubRepoList button").length===2',"create in empty repository");
  await click('.githubRepoList button');await wait('document.querySelector(".workspaceDialog").textContent.includes("New default branch")',"initialize default branch");
  assert.equal(await ev('document.querySelector(".workspaceDialog select").value==="trunk"&&document.querySelector(".workspaceDialog select").disabled'),true);
