@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AISR Atlas V0.1 Canonical Model",
+  "title": "Astermio Legacy V0.1 Canonical Model",
   "description": "A complete versioned semantic snapshot of one Workspace.",
   "type": "object",
   "additionalProperties": false,

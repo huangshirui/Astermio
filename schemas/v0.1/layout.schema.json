@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AISR Atlas V0.1 Layout",
+  "title": "Astermio Legacy V0.1 Layout",
   "description": "Model-target-bound visual state. It never changes semantic Parent, Type, Containment, or Relationship.",
   "type": "object",
   "additionalProperties": false,

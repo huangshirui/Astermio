@@ -1,5 +1,7 @@
 # schemas/v0.1
 
+> Legacy prototype / design reference. For the current workspace editor, see the root README and docs/github-workspace-storage-v1.md. Planned API/MCP behavior in this document is not a current product feature.
+
 Astermio 星图 V0.1 的 Machine-readable Schema（机器可读模式）目录。
 
 ## Standard（标准）

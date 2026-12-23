@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AISR Atlas V0.1 Relationship",
+  "title": "Astermio Legacy V0.1 Relationship",
   "description": "A semantic edge between two Units. Containment is not represented here.",
   "type": "object",
   "additionalProperties": false,

@@ -1,5 +1,7 @@
 # V0.1 MCP / Tool 能力边界
 
+> Legacy prototype / design reference. For the current workspace editor, see the root README and docs/github-workspace-storage-v1.md. Planned API/MCP behavior in this document is not a current product feature.
+
 ## 1. 目标
 
 Astermio 星图 的 AI 能力不绑定某个聊天产品。ChatGPT、其他 Agent 或自动化系统应通过 MCP / Tool（模型上下文协议 / 工具）读取和修改 Astermio。

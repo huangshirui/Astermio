@@ -1,5 +1,7 @@
 # packages/domain
 
+> Legacy prototype / design reference. For the current workspace editor, see the root README and docs/github-workspace-storage-v1.md. Planned API/MCP behavior in this document is not a current product feature.
+
 Astermio 星图 的核心领域模型（Domain Model）与规则层。
 
 当前 **Workbench V0.2（工作台 V0.2）** 已开始承担 Web、后续 API 与 MCP 共用的实际领域行为。

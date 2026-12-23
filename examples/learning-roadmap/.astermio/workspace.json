@@ -1,0 +1,11 @@
+{
+  "model": {
+    "formatVersion": 3
+  },
+  "name": "Learning roadmap",
+  "storageVersion": 1,
+  "viewOrder": [
+    "all",
+    "skills"
+  ]
+}

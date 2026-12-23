@@ -1,0 +1,9 @@
+{
+  "id": "goal",
+  "name": "Build a small weather station",
+  "parentId": null,
+  "properties": {
+    "status": "Planned"
+  },
+  "type": "Goal"
+}

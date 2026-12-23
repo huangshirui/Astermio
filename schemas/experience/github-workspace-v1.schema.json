@@ -3,45 +3,351 @@
   "title": "Astermio Experience GitHub storage v1 file schemas",
   "$ref": "#/$defs/manifest",
   "$defs": {
-    "id": {"type":"string","minLength":1},
-    "properties": {"type":"object","additionalProperties":{"type":"string"}},
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "properties": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
     "manifest": {
-      "type":"object",
-      "required":["storageVersion","name","model","viewOrder"],
-      "properties":{
-        "storageVersion":{"const":1},
-        "name":{"type":"string","minLength":1},
-        "model":{"type":"object","required":["formatVersion"],"properties":{"formatVersion":{"const":3}}},
-        "viewOrder":{"type":"array","items":{"$ref":"#/$defs/id"},"uniqueItems":true}
+      "type": "object",
+      "required": [
+        "storageVersion",
+        "name",
+        "model",
+        "viewOrder"
+      ],
+      "properties": {
+        "storageVersion": {
+          "const": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "\\S"
+        },
+        "model": {
+          "type": "object",
+          "required": [
+            "formatVersion"
+          ],
+          "properties": {
+            "formatVersion": {
+              "const": 3
+            }
+          }
+        },
+        "viewOrder": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "uniqueItems": true
+        }
       }
     },
     "unit": {
-      "type":"object","required":["id","name","type","parentId","properties"],
-      "properties":{
-        "id":{"$ref":"#/$defs/id"},"name":{"$ref":"#/$defs/id"},
-        "type":{"$ref":"#/$defs/id"},"parentId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},
-        "properties":{"$ref":"#/$defs/properties"},
-        "defaultColor":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},
-        "notes":false
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type",
+        "parentId",
+        "properties"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "$ref": "#/$defs/id"
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "properties": {
+          "$ref": "#/$defs/properties"
+        },
+        "defaultColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "notes": false
       }
     },
-    "relations":{
-      "type":"array","items":{
-        "type":"object","required":["id","from","to","type","properties"],
-        "properties":{"id":{"$ref":"#/$defs/id"},"from":{"$ref":"#/$defs/id"},"to":{"$ref":"#/$defs/id"},"type":{"$ref":"#/$defs/id"},"properties":{"$ref":"#/$defs/properties"}}
+    "relations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "from",
+          "to",
+          "type",
+          "properties"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "from": {
+            "$ref": "#/$defs/id"
+          },
+          "to": {
+            "$ref": "#/$defs/id"
+          },
+          "type": {
+            "$ref": "#/$defs/id"
+          },
+          "properties": {
+            "$ref": "#/$defs/properties"
+          }
+        }
       }
     },
-    "type":{
-      "type":"object","required":["id","fields"],
-      "properties":{"id":{"$ref":"#/$defs/id"},"fields":{"type":"object","additionalProperties":{"type":"object","required":["type"],"properties":{"type":{"const":"Text"}}}},"defaultColor":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"}}
+    "type": {
+      "type": "object",
+      "required": [
+        "id",
+        "fields"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "Text"
+              }
+            }
+          }
+        },
+        "defaultColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        }
+      }
     },
-    "view":{
-      "type":"object","required":["id","name","types","relations","relatedOnly"],
-      "properties":{"id":{"$ref":"#/$defs/id"},"name":{"$ref":"#/$defs/id"},"types":{"type":"array","items":{"$ref":"#/$defs/id"}},"relations":{"type":"array","items":{"$ref":"#/$defs/id"}},"relatedOnly":{"type":"boolean"}}
+    "view": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "types",
+        "relations",
+        "relatedOnly"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+        },
+        "name": {
+          "$ref": "#/$defs/id"
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "relatedOnly": {
+          "type": "boolean"
+        },
+        "unitHierarchy": {
+          "type": "boolean"
+        },
+        "relationNone": {
+          "type": "boolean"
+        },
+        "showRelationLabels": {
+          "type": "boolean"
+        },
+        "hierarchy": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "displayFields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "includeUnits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "frames": false,
+        "hiddenFrames": false,
+        "edgeFrames": false,
+        "scopeViews": false
+      }
     },
-    "layout":{
-      "type":"object","required":["formatVersion","frames","edges"],
-      "properties":{"formatVersion":{"const":3},"frames":{"type":"object","additionalProperties":{"type":"object"}},"edges":{"type":"object","additionalProperties":{"type":"object"}}}
+    "layout": {
+      "type": "object",
+      "required": [
+        "formatVersion",
+        "frames",
+        "edges"
+      ],
+      "properties": {
+        "formatVersion": {
+          "const": 3
+        },
+        "frames": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/frame"
+          }
+        },
+        "edges": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "frame": {
+      "type": "object",
+      "required": [
+        "kind",
+        "unitId"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "primary",
+            "reference",
+            "visual"
+          ]
+        },
+        "unitId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "$ref": "#/$defs/id"
+        },
+        "parentFrameId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "h": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "compactW": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "compactH": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "collapsed": {
+          "type": "boolean"
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        }
+      },
+      "dependentRequired": {
+        "x": [
+          "y"
+        ],
+        "y": [
+          "x"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "visual"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "title"
+            ],
+            "properties": {
+              "unitId": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "unitId": {
+                "$ref": "#/$defs/id"
+              }
+            }
+          }
+        }
+      ]
     }
-  }
+  },
+  "description": "Structural file definitions. Use the shared workspace validator for cross-file invariants, canonical paths, and view/scope projection."
 }

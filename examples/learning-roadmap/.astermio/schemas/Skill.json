@@ -1,0 +1,9 @@
+{
+  "fields": {
+    "level": {
+      "required": true,
+      "type": "Text"
+    }
+  },
+  "id": "Skill"
+}

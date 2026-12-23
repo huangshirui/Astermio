@@ -1,7 +1,6 @@
 # GitHub workspace storage (Experience format v1)
 
-This contract applies to the current format-3 Experience Workbench. It does
-not change the V0.1 Draft/Published domain lifecycle. A Workbench Save is an
+This is the current Astermio workspace editor file contract (model format 3, storage format 1). The legacy V0.1 prototype uses a different model and is not the GitHub format. A Workbench Save is an
 explicit file commit, not approval or merge of a pull request.
 
 ## Storage and identity
@@ -70,7 +69,7 @@ are deterministic with two-space indent and final newline; Markdown bytes
 are preserved. Unmanaged files are never modified/deleted by Save.
 See [the file schemas](../schemas/experience/github-workspace-v1.schema.json)
 and [the authoritative cross-file model/layout validator](../apps/experience/frame-domain.mjs).
-AI clients should validate the assembled model before committing.
+AI clients should validate the assembled model before committing. Run `node skills/astermio/scripts/validate-workspace.mjs path/to/.astermio` from a trusted checkout; it uses the same parser and complete snapshot validator as the editor. See [the agent skill](../skills/astermio/SKILL.md) and [synthetic example](../examples/learning-roadmap/README.md).
 The file schema cannot enforce cross-file references and model invariants.
 
 ## Revision and commit

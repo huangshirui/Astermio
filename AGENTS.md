@@ -1,8 +1,6 @@
-# Astermio 星图 Agent Instructions
+# Astermio contributor instructions
 
-Astermio（星图）是面向人类与 AI 的持续协作与项目资产管理工作空间。本仓库定义 Astermio 产品、规范系统图谱（Canonical System Graph）、领域规则、Web/API/MCP 边界以及当前 V0.1 实现。
-
-本文件适用于所有 Human / AI Contributor（人类 / AI 贡献者）。
+Astermio is an independent visual workspace for structured thinking. These instructions apply to contributors changing the application; agents managing user workspaces should use [the workspace skill](skills/astermio/SKILL.md).
 
 ## Open-source and public-repository safety model（开源与公开仓库安全模型）
 
@@ -33,130 +31,15 @@ Runtime Secret（运行时密钥）和线上配置必须通过 GitHub / Cloudfla
 - 复制第三方代码或较大段文字前，必须核验 License / Attribution（许可 / 署名）要求。**Publicly accessible does not mean reusable（公开可访问不等于可自由复用）**。
 - 不要将未知来源、生成来源不明或许可不清楚的资产直接提交到仓库。
 
-## Read before making changes（修改前阅读顺序）
+## Current implementation and contracts
 
-修改领域行为前至少按以下顺序阅读：
-
-1. `README.md`：公开项目定位；
-2. `docs/requirements-v0.1.md`：V0.1 需求基线；
-3. `docs/domain-model-v0.1.md`：领域模型（Domain Model）；
-4. `docs/versioning-and-layout-v0.1.md`：版本与布局规则；
-5. `docs/mcp-tool-surface-v0.1.md`：MCP / Tool 能力边界；
-6. `docs/architecture.md`：系统与仓库架构边界；
-7. 修改目录内最近的 `AGENTS.md`（如未来增加嵌套规则）；
-8. 相关 Schema、Contract（契约）、测试、配置与实现。
-
-如果行为依赖的 Source of Truth（事实源）尚不存在，先建立最小明确契约，不要通过 UI 细节或临时实现反推领域规则。
-
-## Sources of truth（事实源）
-
-- 公开产品定位与领域契约：`README.md`、`docs/requirements-v0.1.md`
-- 领域语义与不变量：`docs/domain-model-v0.1.md`
-- Draft / Revision / Layout：`docs/versioning-and-layout-v0.1.md`
-- MCP / Tool 对外能力：`docs/mcp-tool-surface-v0.1.md`
-- 系统、部署与模块边界：`docs/architecture.md`
-- 机器可读领域结构：`schemas/` 与 `packages/domain`（落地后）
-- 可部署行为：`apps/*`
-- 已验证行为：Automated Tests（自动化测试）和 CI（持续集成）
-
-Planned Behavior（规划行为）不是 Implemented Behavior（已实现行为）。README / Docs 不得暗示尚未实现的 Adapter（适配器）、Runtime Integration（运行时集成）或监控能力已经可用。
-
-## Core V0.1 invariants（V0.1 核心不变量）
-
-除非先明确更新 V0.1 Baseline（基线），否则不得破坏以下规则：
-
-1. Astermio 从 V0.1 开始支持多个 Workspace（工作区）。
-2. V0.1 不支持 Cross-Workspace Relationship（跨工作区关系）。
-3. 每个 Workspace 恰好有一个 Root Unit（根单元）。
-4. Unit（单元）是 System、Project、Service、Component、Agent、Workflow、Datastore 等对象的统一语义实体。
-5. Type（类型）是语义；Shape（图形）是展示。
-6. Containment（包含关系）与 Relationship（关系）是两个不同概念。
-7. Model（模型）、View（视图）与 Layout（布局）必须分离。
-8. Canvas（画布）拖动只改变 Layout，不得隐式改变 Parent、Type、Containment、Relationship 或其他语义数据。
-9. 每个 Workspace 只有一个当前 Published Revision（已发布修订版本）和一个 Active Draft（活动草稿）。
-10. Draft 可持续修改；单次编辑不会逐条产生 Published Revision。
-11. Change Log（变更日志）可按需查询，但不属于 AI 默认读取负载。
-12. Publish（发布）必须来自用户明确意图；AI 不得自主决定发布。
-13. Definition（定义性数据）、Runtime State（运行性数据）与 Work State（工作性数据）三类信息必须分离。
-14. Runtime / Work State 的变化不得产生 Definition Revision（定义修订版本）。
-15. 每个 Revision 拥有自己的 Default Layout（默认布局）与 Personal Layout（个人布局）。
-16. V0.1 不进行跨 Revision 的 Layout Migration（布局迁移）。
-17. Child Unit（子单元）的视觉位置保持在 Parent（父单元）容器内；移动 Parent 时 Children（子单元）作为视觉组一起移动。
-18. V0.1 每个 Revision 只有一套空间布局；不同 View 仅切换呈现的信息侧面（Facet），不拥有独立 XY 位置。
-19. Core Type / Relationship Type / Facet（核心类型 / 关系类型 / 侧面）允许通过受控扩展机制增加 Custom Definition（自定义定义），但不得绕过核心 Schema 与校验。
-20. Workspace 之间保持模型隔离；不得通过视觉位置或外部数据导入暗中建立跨 Workspace 语义关系。
-
-## Model / View / Layout boundary（模型 / 视图 / 布局边界）
-
-核心原则：
-
-> **Model answers what the system is. View answers what is being shown. Layout answers where it is drawn.**  
-> 模型决定系统是什么；视图决定当前看什么；布局决定画在哪里。
-
-UI 特有字段，例如 React Flow Node Shape（节点图形）、Color（颜色）、Handle（连接柄）、XY Coordinate（坐标）等不得泄漏到 Canonical System Model（规范系统模型）。
-
-不得从 XY Position（坐标位置）推导 Parent / Containment / Relationship。把 Unit 拖入另一个视觉容器也不得自动 Reparent（重新归属）。真正的语义变更必须通过领域 Mutation（变更操作）进入 Draft。
-
-## Definition / Runtime / Work boundary（三类数据边界）
-
-- Definition（定义性数据）回答“系统是什么 / 应该是什么”，进入 Draft / Published Revision。
-- Runtime State（运行性数据）回答“系统现在运行得怎么样”，进入 Current State / Event / Snapshot / Timeline。
-- Work State（工作性数据）回答“谁正在对它做什么”，进入 Current State / Event / Timeline。
-
-不得因为错误率、部署状态、开发进度、Issue / PR、AI Work Session 等动态事实变化而制造新的 Definition Revision。
-
-## Draft / Revision / Publish boundary（草稿 / 修订 / 发布边界）
-
-Human 与 AI 均可在授权范围内修改 Active Draft（活动草稿）。AI 默认读取最新 Draft 完整状态，不自动加载全部 Change Log；需要追溯时再显式查询 Log / Diff。
-
-MCP / Tool 可以暴露 Publish 能力，但模型不得自行决定发布。只有收到明确用户意图（例如“发布当前草稿”）后，才可调用 Publish。
-
-## Domain-first implementation（领域优先实现）
-
-优先保持以下依赖方向：
-
-```text
-apps/web ───────┐
-                ├──> packages/domain
-packages/mcp ───┤
-apps/api ───────┘
-
-packages/adapters --> apps/api / domain ports
-```
-
-`packages/domain` 承载核心 Schema、Validation（校验）和不变量。Web / MCP / API 不应各自复制并分叉同一套领域规则。
-
-## Repository discipline（仓库纪律）
-
-- `apps/web`：Human-facing Canvas / View（面向人的画布 / 视图）。
-- `apps/api`：Astermio Control Plane Backend（控制面后端）。
-- `packages/domain`：领域模型、Schema、Validation 与核心规则。
-- `packages/mcp`：面向 AI Client 的 MCP / Tool 表面。
-- `packages/adapters`：外部事实源 Adapter；不得把外部系统变成 Astermio 启动所需的硬依赖。
-- `schemas/`：版本化 Machine-readable Schema（机器可读模式）。
-- `docs/`：稳定需求与架构决策；不要把临时工作日志塞进架构文档。
-
-Astermio 是独立的观察与协作工作空间，不应依赖被观察系统启动，也不应成为被观察系统核心运行链路的必需依赖。
-
-## Contract and change workflow（契约与变更流程）
-
-当修改 External Behavior（外部可观察行为）或领域语义时：
-
-1. 先定位哪个 Source of Truth / Invariant（事实源 / 不变量）发生变化；
-2. 必要时先或同步更新 Baseline Doc（基线文档）；
-3. 修改 Schema / Contract；
-4. 修改实现；
-5. 增加成功、失败与边界路径测试；
-6. 检查 Web / API / MCP / Domain / Adapter 等耦合面；
-7. 说明 Migration / Compatibility（迁移 / 兼容）影响。
-
-V0.1 优先选择能验证下一条核心不变量的最小实现，不建立没有真实需求的推测性 Framework（框架）。
-
-## Change completion（变更完成标准）
-
-宣布变更完成前：
-
-- 检查相关 Baseline Doc、Schema、Domain、Web、API、MCP、Adapter、测试和部署配置是否一致；
-- 至少运行仓库规定的 Check / CI（检查 / 持续集成）；如果环境无法运行，明确说明哪些检查未执行，不得把未经验证的行为描述为“已工作”；
-- 对 Diff（差异）执行一次 Public-repository Safety Pass（公开仓库安全检查）：确认没有私人用户数据、Secret / Credential、线上基础设施私密信息、私有 Connector 输出或许可不明的第三方材料；
-- 确认示例数据全部为 Synthetic Data（合成数据）。
+- Read README, FEATURE_BASELINE, docs/github-workspace-storage-v1.md and relevant tests before changing behavior.
+- Current editor: apps/experience/worker.mjs, frame-domain.mjs, frame-runtime.mjs, workspace-validation.mjs and GitHub storage modules. Model format 3, GitHub storage format 1.
+- The older apps/web, apps/api, packages/domain and schemas/v0.1 describe the legacy prototype; keep its tests and storage compatibility unless a separately reviewed migration removes it. Do not apply its single-root or single-layout rules to the current editor.
+- Keep model, View and Layout separate. Units may have null or a single parentId; prevent parent cycles. Relations are typed directed edges, not composition. A Unit can have multiple visual frames.
+- Preserve stable IDs, Notes Markdown, existing properties, unknown metadata, user-edited layouts and isolated workspaces. Changes to visual arrangement must not silently mutate semantic data.
+- Cloud Save uses optimistic concurrency and an atomic snapshot; GitHub Save uses expected branch HEAD and atomic commits. Drafts stay local until explicit Save. Do not force-push or silently discard drafts.
+- Use the shared snapshot validator; update the public contract and tests together if the format changes.
+- Keep public examples synthetic, product-neutral and free of real deployment details. Storage identifiers retained for compatibility must not become product-facing labels.
+- Validate changes with npm run check, npm run test:workspace-skill, schema checks, and npm audit. Report any checks not run. Do not treat planned functionality as implemented.
+- Keep production deployment and any irreversible migration subject to explicit authorization.

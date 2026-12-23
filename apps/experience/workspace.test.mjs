@@ -12,6 +12,7 @@ const [ra,rb]=await Promise.all([call('workspace?workspace=example',a),call('wor
 const fresh=await call('workspace?workspace=example');assert.equal(fresh.model.units[0].name,'Example revised');assert.deepEqual(fresh.layouts['["all",""]'],layout);assert.equal(fresh.version,ra.version);
 assert.equal((await call('workspace-revision?workspace=example')).version,ra.version);
 assert.equal((await call('workspace?workspace=verinasci')).version,null);
+const registry=await call('workspaces');assert.equal(registry.workspaces.find(w=>w.id==='verinasci').name,'Workspace');
 assert.equal((await call('workspace?workspace=example',fresh,'https://other.example')).status,403);
 const broken=structuredClone(fresh);broken.layouts['["invalid",""]']=layout;assert.equal((await call('workspace?workspace=example',broken)).status,422);
 assert.equal((await call('model?workspace=example',{model:b.model,version:ra.version})).status,409);

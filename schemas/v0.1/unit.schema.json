@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AISR Atlas V0.1 Unit",
+  "title": "Astermio Legacy V0.1 Unit",
   "description": "A single semantic Unit in the Canonical System Graph.",
   "type": "object",
   "additionalProperties": false,

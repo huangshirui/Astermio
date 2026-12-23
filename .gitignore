@@ -37,3 +37,6 @@ Thumbs.db
 *.log
 .vscode/
 .idea/
+
+# Generated standalone local preview
+/preview-worker.mjs

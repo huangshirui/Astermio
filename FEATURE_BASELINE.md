@@ -1,7 +1,7 @@
-# Astermio feature baseline — integration v0.6
+# Astermio feature acceptance baseline
 
 This is a product contract and release checklist, not a declaration that tests pass.
-Baseline: current main (7ddca0f), historical frame-model branch / PR #26, and agreed interaction changes.
+Current workspace editor acceptance criteria.
 Do not copy production models, storage credentials, or workspace-specific examples into the repository.
 Frame integration must not regress current edit/session, responsive or workspace behavior.
 
@@ -18,7 +18,7 @@ Frame integration must not regress current edit/session, responsive or workspace
 | MOD-06 | Delete real Unit only via explicit semantic delete; clean relations and frame references |
 | MOD-07 | Relation CRUD, Type CRUD, direct Units/Types/Reload/Save toolbar access; ordered Import/Export/Settings/About menu; Import always visible but enabled only for semantic editing, changes local working copy only until Save |
 | VW-01 | View tabs, creation/edit/deletion independent of both locks; Rename and Settings via tab context menu; renderer switch; filters shared by expand and drill |
-| VW-02 | Independent layouts per workspace/view/scope; preserve unsaved caches on View navigation; switching Workspace with unsaved changes requires explicit discard |
+| VW-02 | Independent layouts per workspace/view/scope; preserve unsaved caches on View navigation; switching Workspace with unsaved changes preserves the local draft after confirmation |
 | VW-03 | Configure semantic hierarchy display, independent of semantic parent |
 | FRM-01 | One logical Unit may have a primary frame plus any number of reference frames, each with stable frame identity |
 | FRM-02 | Reference frame shares live name/type/properties, independent location/size/color/visual parent, reference icon |

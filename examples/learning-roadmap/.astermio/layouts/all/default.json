@@ -1,0 +1,30 @@
+{
+  "edges": {},
+  "formatVersion": 3,
+  "frames": {
+    "primary:coding": {
+      "h": 90,
+      "kind": "primary",
+      "unitId": "coding",
+      "w": 180,
+      "x": 20,
+      "y": 40
+    },
+    "primary:goal": {
+      "h": 170,
+      "kind": "primary",
+      "unitId": "goal",
+      "w": 240,
+      "x": 260,
+      "y": 100
+    },
+    "primary:sensor": {
+      "h": 90,
+      "kind": "primary",
+      "unitId": "sensor",
+      "w": 180,
+      "x": 20,
+      "y": 190
+    }
+  }
+}

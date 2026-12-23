@@ -1,5 +1,7 @@
 # Astermio 星图 V0.1 需求基线
 
+> Legacy prototype / design reference. For the current workspace editor, see the root README and docs/github-workspace-storage-v1.md. Planned API/MCP behavior in this document is not a current product feature.
+
 > 状态：Baseline / 待 Schema 实现
 
 ## 1. 产品定位

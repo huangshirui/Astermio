@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AISR Atlas V0.1 Common Definitions",
-  "description": "Shared structural definitions for AISR Atlas V0.1 domain schemas.",
+  "title": "Astermio Legacy V0.1 Common Definitions",
+  "description": "Shared structural definitions for Astermio Legacy V0.1 domain schemas.",
   "type": "object",
   "$defs": {
     "schemaVersion": {

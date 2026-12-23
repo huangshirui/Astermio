@@ -1,0 +1,9 @@
+{
+  "id": "skills",
+  "name": "Skills",
+  "relatedOnly": false,
+  "relations": [],
+  "types": [
+    "Skill"
+  ]
+}

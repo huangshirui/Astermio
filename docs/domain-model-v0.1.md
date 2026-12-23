@@ -1,5 +1,7 @@
 # Astermio 星图 V0.1 领域模型
 
+> Legacy prototype / design reference. For the current workspace editor, see the root README and docs/github-workspace-storage-v1.md. Planned API/MCP behavior in this document is not a current product feature.
+
 ## 1. 规范系统图谱（Canonical System Graph）
 
 Astermio 的核心不是图片，而是一张结构化、机器可读、可版本化的规范系统图谱（Canonical System Graph）。
