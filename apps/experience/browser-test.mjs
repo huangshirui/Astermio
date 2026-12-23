@@ -143,8 +143,20 @@ try{
 
  await click('#unitList');await wait('document.querySelector("#inspector").textContent.includes("Workspace units")','direct Units');await click('#schemas');await wait('document.querySelector("#inspector").textContent.includes("Types")','direct Types');await ev('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
  const pos=id=>ev('(()=>{const n=document.querySelector("[data-frame="+JSON.stringify('+JSON.stringify(id)+')+"]");return [n.style.left,n.style.top]})()');
+ // Detail density changes visible content, not stored or rendered geometry.
+ const densityGeometry=()=>ev('Object.fromEntries([...document.querySelectorAll(".node[data-frame]")].map(n=>[n.dataset.frame,[n.style.left,n.style.top,n.style.width,n.style.height]]))');
+ const switchDensity=mode=>ev('(()=>{const e=document.querySelector("#density");e.value='+JSON.stringify(mode)+';e.dispatchEvent(new Event("change",{bubbles:true}))})()');
+ async function checkDensityGeometry(label){
+  await switchDensity("standard");const original=await densityGeometry(),saveDisabled=await ev('document.querySelector("#save").disabled'),undoDisabled=await ev('document.querySelector("#undoModel").disabled');assert.ok(Object.keys(original).length>0);
+  for(const mode of ["compact","detail","standard"]){
+   await switchDensity(mode);assert.deepEqual(await densityGeometry(),original,label+" "+mode+" geometry");assert.equal(await ev('document.querySelector("#save").disabled'),saveDisabled,label+" save state");assert.equal(await ev('document.querySelector("#undoModel").disabled'),undoDisabled,label+" undo state");
+   assert.equal(await ev('!!document.querySelector(".nodeprops")'),mode!=="compact",label+" visible property content");
+  }
+ }
+ await checkDensityGeometry("collapsed locked");
  const p0=await pos('primary:product');await drag(await center('[data-unit=product] .nodeName'),{x:(await center('[data-unit=product] .nodeName')).x+45,y:(await center('[data-unit=product] .nodeName')).y+35});assert.deepEqual(await pos('primary:product'),p0);
  await click('[data-unit=product] .expander');await wait('!!document.querySelector("[data-unit=activity]")','locked expand');assert.equal(await ev('document.querySelector("#save").disabled'),true);
+ await checkDensityGeometry("expanded locked");
  await click('#schemas');await textClick('#inspector button','Model');assert.equal(await ev('document.querySelector("#inspector").textContent.includes("Field definitions")&&document.querySelectorAll("#inspector .propRead").length>0&&!document.querySelector("#inspector").textContent.includes(String.fromCharCode(123))'),true,"structured read-only type");
  await click('#mode');await click('#schemas');await textClick('#inspector button','Model');assert.equal(await ev('!document.querySelector("#inspector input").disabled&&!Array.from(document.querySelectorAll("#inspector button")).some(b=>b.textContent==="Rename Type")'),true,"inline type name edit");
  const editType=name=>ev('(()=>{const e=document.querySelector("#inspector input");e.value='+JSON.stringify(name)+';e.dispatchEvent(new Event("input",{bubbles:true}))})()');
@@ -169,6 +181,8 @@ try{
  const group=await ev('document.querySelector(".auxFrame").dataset.frame');await selectFrame(group);assert.equal(await ev('document.querySelector("#inspector input[type=text]").readOnly'),false);await ev('(()=>{const e=document.querySelector("#inspector input[type=text]");e.value="Example group";e.dispatchEvent(new Event("change",{bubbles:true}))})()');
  await wait('document.querySelector(".auxFrame .nodeName").textContent==="Example group"','group rename while semantic locked');
  await click('#fit');const groupTarget=await exposed(group),refSource=await exposed(ref);assert.ok(groupTarget&&refSource);await drag(refSource,groupTarget,2);await wait('document.querySelector("[data-frame="+JSON.stringify('+JSON.stringify(ref)+')+"]").dataset.parentFrame==='+JSON.stringify(group),'Ctrl group membership without semantic edit');
+
+ await checkDensityGeometry("unlocked with reference and group");
 
  // View management independent of either lock.
  await click('#layoutLock');const firstTab=await ev('document.querySelector("#viewTabs [aria-selected=true]").textContent');await ev('document.querySelector("#viewTabs button").dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,clientX:150,clientY:90}))');await textClick('.viewMenu button','Rename');await wait('!!document.querySelector(".appDialog")','view rename prompt');await ev('document.querySelector(".appDialog input").value="Renamed Overview"');await textClick('.appDialog button','Rename');await wait('document.querySelector("#viewTabs button").textContent==="Renamed Overview"','independent view rename');
