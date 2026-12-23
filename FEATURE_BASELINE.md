@@ -53,7 +53,7 @@ Frame integration must not regress current edit/session, responsive or workspace
 | DATA-02 | Preserve layouts, group membership, anchors, labels and old frame definitions; never overwrite original on dry run |
 | DATA-03 | Production backup and rollback tested before migration; Workspace-scoped optimistic concurrency, first successful save wins; stale revisions cannot save; no production write during preview |
 
-Workspace local drafts and history persist per independent page session; remote revision updates require Reload. Auto Layout affects selection or current View only, preserving semantic data. Deferred: alignment, distribute, View tab drag ordering.
+Workspace local drafts (including Notes Markdown and open Notes context) and history persist per independent page session; Cloud/GitHub workspace switches preserve drafts; remote revision updates require Reload. Type names are edited inline, with structured read-only field definitions. Auto Layout affects selection or current View only, preserving semantic data. Deferred: alignment, distribute, View tab drag ordering.
 
 ## Release gates
 
