@@ -127,11 +127,34 @@ export class GitHubStorage {
     const tree=await this.locate(repo,oid,dir);
     return {...snapshot,version:oid+":"+tree,head:oid,writable:true,public:!repo.private}
   }
-  async initialize(repo,branch,dir,snapshot,name,validate){
-    validate(snapshot);const rev=await this.revision(repo,branch,dir);
-    if(rev.tree)fail("Directory already exists. Open it instead or choose a new directory.",409);
-    const oid=await this.commit(repo,branch,dir,rev.head,new Map(),serializeWorkspace(snapshot,name),"Create Astermio workspace");
-    return oid
+  async initialize(repo,branch,dir,snapshot,name,validate,initializeEmpty=false){
+    if(!repo.writable)fail("Repository is read-only",403);
+    validate(snapshot);workspacePath(dir);branchName(branch);
+    const after=serializeWorkspace(snapshot,name),starter=new Map([["relations.json","[]\n"]]);
+    const initialMessage="Initialize Astermio workspace repository";
+    if(initializeEmpty){
+      // Contents API can create the first commit; Git refs and createCommitOnBranch cannot.
+      if(branch!==(repo.default_branch||"main"))fail("Select the repository default branch",422);
+      if(!(await this.branches(repo)).length){
+        await this.request("/repos/"+repo.full_name+"/contents/"+(dir+"/relations.json").split("/").map(enc).join("/"),{
+          message:initialMessage,content:fileContent(starter.get("relations.json"))
+        },false,"PUT");
+      }
+    }
+    const rev=await this.revision(repo,branch,dir);let before=new Map();
+    if(rev.tree){
+      // Resume only our exact first commit, never overwrite an existing workspace.
+      const c=await this.request("/repos/"+repo.full_name+"/git/commits/"+rev.head);
+      const t=await this.tree(repo,rev.tree);
+      const entries=t.tree;
+      if(c.message!==initialMessage||!Array.isArray(c.parents)||c.parents.length!==0||t.truncated||
+         entries.length!==1||entries[0].path!=="relations.json"||entries[0].type!=="blob"||entries[0].mode!=="100644")
+        fail("Directory already exists. Open it instead or choose a new directory.",409);
+      before=await this.files(repo,rev.head,dir,rev.tree);
+      if(before.size!==1||before.get("relations.json")!==starter.get("relations.json"))
+        fail("Directory already exists. Open it instead or choose a new directory.",409);
+    }
+    return this.commit(repo,branch,dir,rev.head,before,after,"Create Astermio workspace")
   }
   async deleteData(repo,branch,dir,version){
     const rev=await this.revision(repo,branch,dir);

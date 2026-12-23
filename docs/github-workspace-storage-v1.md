@@ -19,7 +19,11 @@ explicit file commit, not approval or merge of a pull request.
 - Copy reads a saved source snapshot, creates a new independent destination,
   and never deletes the source. Copy to public repositories requires explicit
   publication confirmation. A new destination directory must not already exist.
-  A repository must have at least one commit/branch; initialize it on GitHub first.
+  For an empty writable repository, Create initializes the repository’s default branch
+  with an empty managed relations file via the Contents API, then commits the
+  remaining workspace files with the usual expected-HEAD check. No README is added.
+  If the second commit fails, retry may safely resume the exact initial commit;
+  an existing workspace directory is otherwise never overwritten.
 - Remove disconnects a link; Delete Workspace Data, a separate explicitly
   confirmed action, commits removal of managed workspace files only on the
   selected branch. Neither deletes a repository or rewrites history.

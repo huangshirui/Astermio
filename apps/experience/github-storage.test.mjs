@@ -39,7 +39,7 @@ function buildTree(files){
   for(const [path,f] of dirs)entries.push({path,type:"tree",mode:"040000",sha:buildTree(f)});
   const oid=hash(JSON.stringify(entries.sort((a,b)=>a.path.localeCompare(b.path))));trees.set(oid,entries);return oid
 }
-function commit(files,parent=""){const tree=buildTree(files),oid=hash(tree+parent);commits.set(oid,{tree:{sha:tree},files});return oid}
+function commit(files,parent="",message=""){const tree=buildTree(files),oid=hash(tree+parent);commits.set(oid,{tree:{sha:tree},files,message,parents:parent?[{sha:parent}]:[]});return oid}
 const files=new Map([...base].map(([path,content])=>[".astermio/"+path,content]));files.set("src/example.js","export const example = 1;");files.set(".astermio/README.md","Keep this");
 const first=commit(files);refs.set("main",first);
 let lastInput=null,commitCount=0,protectedBranch=false;
@@ -47,8 +47,16 @@ const reply=(value,status=200)=>Response.json(value,{status});
 async function mockFetch(raw,init={}){
   const url=new URL(raw),path=url.pathname,body=init.body&&JSON.parse(init.body);
   if(path==="/repos/"+repo.full_name||path==="/repositories/42")return reply(repo);
-  if(path.endsWith("/git/ref/heads/main"))return reply({object:{sha:refs.get("main")}});
-  if(path.includes("/git/commits/")){const c=commits.get(path.split("/").at(-1));return c?reply({tree:c.tree}):reply({},404)}
+  if(path.endsWith("/branches"))return reply([...refs.keys()].map(name=>({name})));
+  if(path.endsWith("/git/ref/heads/main"))return refs.has("main")?reply({object:{sha:refs.get("main")}}):reply({},404);
+  if(path.includes("/contents/")&&init.method==="PUT"){
+    assert(!refs.size,"bootstrap only an empty repository");
+    assert.equal(body.branch,undefined,"use the repository default branch");
+    const file=decodeURIComponent(path.split("/contents/")[1]);
+    const oid=commit(new Map([[file,Buffer.from(body.content,"base64").toString("utf8")]]),"",body.message);
+    refs.set("main",oid);commitCount++;return reply({commit:{sha:oid}},201)
+  }
+  if(path.includes("/git/commits/")){const c=commits.get(path.split("/").at(-1));return c?reply({tree:c.tree,message:c.message,parents:c.parents}):reply({},404)}
   if(path.includes("/git/trees/")){
     const oid=path.split("/").at(-1);const flatten=(id,prefix="")=>trees.get(id).flatMap(e=>[{...e,path:prefix+e.path},...(e.type==="tree"?flatten(e.sha,prefix+e.path+"/"):[])]);
     return reply({tree:url.searchParams.has("recursive")?flatten(oid):trees.get(oid),truncated:false})
@@ -93,6 +101,27 @@ const newCommit=await gh.initialize(repo,"main","new-workspace",snapshot,"Synthe
 assert.equal(refs.get("main"),newCommit);
 assert.equal(commitCount,4);
 assert.equal((await gh.load(repo,"main","new-workspace",validate)).name,"Synthetic new workspace");
+// Empty repositories use the Contents API for the first managed file and the
+// usual expected-HEAD commit for the remaining files. No README is introduced.
+refs.clear();
+await assert.rejects(gh.initialize({...repo,writable:false},"main",".astermio",snapshot,"Synthetic bootstrap",validate,true),e=>e.status===403);
+await assert.rejects(gh.initialize(repo,"other",".astermio",snapshot,"Synthetic bootstrap",validate,true),e=>e.status===422);
+assert.equal(refs.size,0);
+const countBeforeBootstrap=commitCount;
+protectedBranch=true;
+await assert.rejects(gh.initialize(repo,"main",".astermio",snapshot,"Synthetic bootstrap",validate,true),e=>e.status===403);
+assert.equal(commitCount,countBeforeBootstrap+1);
+assert.deepEqual([...commits.get(refs.get("main")).files.keys()],[".astermio/relations.json"]);
+protectedBranch=false;
+const completedBootstrap=await gh.initialize(repo,"main",".astermio",snapshot,"Synthetic bootstrap",validate);
+assert.equal(commitCount,countBeforeBootstrap+2);
+assert.deepEqual((await gh.load(repo,"main",".astermio",validate)).model,snapshot.model);
+assert.equal(commits.get(completedBootstrap).files.size,base.size);
+await assert.rejects(gh.initialize(repo,"main",".astermio",snapshot,"Synthetic bootstrap",validate,true),e=>e.status===409);
+assert.equal(commitCount,countBeforeBootstrap+2);
+// Restore the original repository for the following OAuth/API tests.
+refs.set("main",newCommit);
+
 
 // Disabled integration preserves existing Cloud behavior; authenticated actions
 // require a session before any repository lookup, even if an ID is supplied.
@@ -175,6 +204,13 @@ try{
  assert.equal((await call("status",alice)).links.length,0);
  assert(commits.get(refs.get("main")).files.has(".astermio/workspace.json"),"unlink does not delete repository data");
  assert.equal((await call("disconnect",alice,{})).status,200);
- assert.equal((await call("status",alice)).connected,false)
+ assert.equal((await call("status",alice)).connected,false);
+ const newSession=await login();refs.clear();
+ const picked=await call("repository?repository="+encodeURIComponent(repo.full_name),newSession);
+ assert.equal(picked.status,200);assert.deepEqual(picked.branches,[]);assert.equal(picked.repository.defaultBranch,"main");
+ const fresh={repository:repo.full_name,directory:".astermio",branch:"main",create:true,name:"Empty repository example",initializeEmpty:true};
+ repo.private=false;assert.equal((await call("link",newSession,fresh)).status,422);assert.equal(refs.size,0);repo.private=true;
+ const boot=await call("link",newSession,fresh);assert.equal(boot.status,200);assert.equal(boot.branch,"main");
+ assert.equal((await call("workspace?workspace="+boot.link.id,newSession)).status,200)
 }finally{globalThis.fetch=realFetch}
 console.log("OAuth PKCE, encrypted server sessions, CSRF, account isolation, and safe unlink passed");

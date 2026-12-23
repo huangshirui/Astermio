@@ -93,10 +93,10 @@ export function createGitHubClient(localOnly=false){
     repoInput.placeholder="owner/repository";manual.append(field(tr("Public repository address"),repoInput));manual.hidden=true;
     p.append(pick,manual);
     const toggle=button(p,"Enter public repository address",()=>{manual.hidden=!manual.hidden;pick.hidden=!manual.hidden;toggle.textContent=tr(manual.hidden?"Enter public repository address":"Choose an authorized repository");resetSelection();if(!manual.hidden)repoInput.focus();else{search.focus();renderRepos()}},"plain");
-    let chosen=null,requested="",repos=[],repoSeq=0,dirSeq=0,loadingRepos=false,submit;
+    let emptyRepo=false,chosen=null,requested="",repos=[],repoSeq=0,dirSeq=0,loadingRepos=false,submit;
     const branchField=field(tr("Branch"),branchSelect),discovery=dropdown([["",tr("Select a workspace directory")]],""),visibility=E("p",""),selectionNote=E("p","");
     function updateSubmit(){if(submit)submit.disabled=!chosen||!branchSelect.value||(create&&!chosen.writable)}
-    function resetSelection(){repoSeq++;dirSeq++;chosen=null;requested="";branchSelect.replaceChildren();discovery.replaceChildren(new Option(tr("Select a workspace directory"),""));visibility.textContent="";selectionNote.textContent="";branchSelect.disabled=true;discovery.disabled=true;directory.value=".astermio";updateSubmit()}
+    function resetSelection(){repoSeq++;dirSeq++;emptyRepo=false;chosen=null;requested="";branchSelect.replaceChildren();discovery.replaceChildren(new Option(tr("Select a workspace directory"),""));visibility.textContent="";selectionNote.textContent="";branchSelect.disabled=true;discovery.disabled=true;directory.value=".astermio";updateSubmit()}
     function renderRepos(){
       repoList.replaceChildren();const q=search.value.trim().toLowerCase(),matches=repos.filter(r=>r.name.toLowerCase().includes(q));
       if(!loadingRepos)repoNote.textContent=repos.length?matches.length?"":tr("No matching repositories"):tr("No authorized repositories. Authorize repositories on GitHub, then return here.");
@@ -113,8 +113,14 @@ export function createGitHubClient(localOnly=false){
         chosen=result.repository;visibility.textContent=chosen.name+" · "+tr(chosen.private?"Private":"Public")+" · "+tr(chosen.writable?"Writable":"Read-only");
         for(const br of result.branches)branchSelect.append(new Option(br.name+(br.protected?" · "+tr("Protected"):""),br.name));
         branchSelect.value=chosen.defaultBranch;if(!branchSelect.value&&branchSelect.options.length)branchSelect.selectedIndex=0;
-        branchSelect.disabled=!branchSelect.options.length;selectionNote.textContent=branchSelect.options.length?"":tr("No branches found");updateSubmit();
-        if(!create)await discover()
+        emptyRepo=result.branches.length===0;
+        if(emptyRepo&&create&&chosen.writable){
+          const target=chosen.defaultBranch||"main";
+          branchSelect.append(new Option(target+" · "+tr("New default branch"),target));branchSelect.value=target;
+          selectionNote.textContent=tr("Empty repository. Creating the workspace will initialize its default branch and commit the files.");
+        }else selectionNote.textContent=emptyRepo?tr("This repository is empty. Create a workspace first."): "";
+        branchSelect.disabled=emptyRepo||!branchSelect.options.length;updateSubmit();
+        if(!create&&!emptyRepo)await discover()
       }catch(e){if(seq===repoSeq){chosen=null;selectionNote.textContent=e.message;updateSubmit()}}
     }
     async function discover(){const seq=++dirSeq;if(!chosen||!branchSelect.value)return;discovery.disabled=true;discovery.replaceChildren(new Option(tr("Select a workspace directory"),""));directory.value=".astermio";try{const r=await request("discover",{repository:chosen.name,branch:branchSelect.value});if(seq!==dirSeq)return;for(const value of r.directories)discovery.append(new Option(value,value));if(r.directories.length===1){directory.value=r.directories[0];discovery.value=directory.value}discovery.disabled=!r.directories.length;selectionNote.textContent=r.directories.length?"":tr("No workspace directories found")}catch(e){if(seq===dirSeq)selectionNote.textContent=e.message}}
@@ -130,7 +136,7 @@ export function createGitHubClient(localOnly=false){
       if(create&&!chosen.private){confirmPublic=!!await ask(tr("Public repository"),tr("Workspace data will be publicly visible in Git history. Continue only if it is safe to publish."),tr("Publish to public repository"),true);if(!confirmPublic)return}
       if(copy&&!await ask(tr("Copy saved workspace"),tr("Only the saved snapshot will be copied. Any unsaved draft remains in its original workspace."),tr("Copy")))return;
       const snapshot=copy?await api("workspace"):undefined;
-      const result=await request("link",{}, {repository:chosen.name,branch:branchSelect.value,directory:directory.value.trim(),name:workspaceName.value.trim(),create,confirmPublic,snapshot:copy?{model:snapshot.model,layouts:snapshot.layouts}:undefined});
+      const result=await request("link",{}, {repository:chosen.name,branch:branchSelect.value,directory:directory.value.trim(),name:workspaceName.value.trim(),create,confirmPublic,initializeEmpty:emptyRepo&&create,snapshot:copy?{model:snapshot.model,layouts:snapshot.layouts}:undefined});
       close();nav(result.link.id,result.branch)
     },"primary wide");resetSelection();refresh()
   }

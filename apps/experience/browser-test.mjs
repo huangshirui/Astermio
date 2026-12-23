@@ -9,13 +9,14 @@ import { createServer as createTcpServer } from 'node:net';
 
 const executable=process.env.CHROME_BIN||['google-chrome','chromium','chromium-browser'].find(x=>spawnSync('which',[x],{stdio:'ignore'}).status===0);
 if(!executable){if(process.env.CI)throw Error('Chromium required in CI');console.log('Browser check skipped: no Chromium');process.exit(0)}
-const store=new Map();let counter=0,failNextPut=false,ghConnected=false,ghRepos=false,ghEnabled=false;
+const store=new Map();let counter=0,failNextPut=false,ghConnected=false,ghRepos=false,ghEnabled=false,ghEmpty=false,ghCreated=null;
 const DATA={async get(k){const o=store.get(k);return o?{etag:o.etag,json:async()=>JSON.parse(o.body)}:null},async put(k,body,{onlyIf}){if(k==="workspace-v1.json"&&failNextPut){failNextPut=false;throw Error("Synthetic save failure")}const o=store.get(k);if(onlyIf.etagMatches!==undefined&&onlyIf.etagMatches!==o?.etag||onlyIf.etagDoesNotMatch==='*'&&o)return null;const next={etag:String(++counter),body};store.set(k,next);return next}};
 const server=createServer(async(req,res)=>{try{
  if((ghEnabled||ghConnected)&&req.url.startsWith("/api/experience/github/")){
   const path=new URL(req.url,"http://example.test").pathname.split("/").pop();
   const repo={name:"example/project-alpha",private:true,writable:true,defaultBranch:"main",id:1},other={...repo,name:"example/project-beta",private:false,id:2};
-  const data=path==="status"?{enabled:true,connected:ghConnected,user:ghConnected?{id:1,login:"example-user"}:undefined,links:ghConnected?[{id:"gh-test",name:"Test",repository:"example/very-long-repository-name-for-browser-regression",branch:"main",directory:".astermio"}]:[],installUrl:"https://example.test/install"}:path==="repositories"?{repositories:ghRepos?[repo,other]:[]}:path==="repository"?{repository:repo,branches:[{name:"main"},{name:"develop"}]}:path==="discover"?{directories:["docs/workspace"]}:null;
+  if(path==="link"&&req.method==="PUT"){const chunks=[];for await(const chunk of req)chunks.push(chunk);ghCreated=JSON.parse(Buffer.concat(chunks));res.writeHead(409,{"Content-Type":"application/json"});res.end(JSON.stringify({error:"Synthetic link request recorded"}));return}
+  const data=path==="status"?{enabled:true,connected:ghConnected,user:ghConnected?{id:1,login:"example-user"}:undefined,links:ghConnected?[{id:"gh-test",name:"Test",repository:"example/very-long-repository-name-for-browser-regression",branch:"main",directory:".astermio"}]:[],installUrl:"https://example.test/install"}:path==="repositories"?{repositories:ghRepos?[repo,other]:[]}:path==="repository"?{repository:ghEmpty?{...repo,defaultBranch:"trunk"}:repo,branches:ghEmpty?[]:[{name:"main"},{name:"develop"}]}:path==="discover"?{directories:["docs/workspace"]}:null;
   if(data){res.writeHead(200,{"Content-Type":"application/json","Cache-Control":"no-store"});res.end(JSON.stringify(data));return}
  }
  const chunks=[];for await(const chunk of req)chunks.push(chunk);const r=await worker.fetch(new Request('http://127.0.0.1:'+server.address().port+req.url,{method:req.method,headers:req.headers,...(chunks.length?{body:Buffer.concat(chunks)}:{})}),{DATA,WORKSPACE_ATOMIC_ONLY:"true"});res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()))}catch(e){res.writeHead(500);res.end(String(e))}});
@@ -237,6 +238,21 @@ try{
  await click('.githubRepoList button');await wait('Array.from(document.querySelectorAll(".workspaceDialog input")).some(e=>e.value==="docs/workspace")',"automatic repository, branch and directory loading");
  assert.equal(await ev('Array.from(document.querySelectorAll(".workspaceDialog select")).some(x=>x.value==="main")'),true);
  await textClick('.workspaceDialog button','Enter public repository address');assert.equal(await ev('Array.from(document.querySelectorAll(".workspaceDialog input")).find(x=>x.placeholder==="owner/repository").getClientRects().length>0'),true);
+ // Empty repositories cannot be opened, but creation selects their actual default branch.
+ await textClick('.workspaceDialog button','×');ghEmpty=true;await click('#manageWorkspaces');await textClick('.workspaceDialog button','Open from GitHub');
+ await wait('document.querySelectorAll(".githubRepoList button").length===2',"empty repository lookup");
+ await click('.githubRepoList button');await wait('document.querySelector(".workspaceDialog").textContent.includes("This repository is empty")',"empty repo cannot open");
+ assert.equal(await ev('[...document.querySelectorAll(".workspaceDialog button")].find(b=>b.textContent==="Open Workspace").disabled'),true);
+ await textClick('.workspaceDialog button','×');await click('#manageWorkspaces');await textClick('.workspaceDialog button','New GitHub Workspace');
+ await wait('document.querySelectorAll(".githubRepoList button").length===2',"create in empty repository");
+ await click('.githubRepoList button');await wait('document.querySelector(".workspaceDialog").textContent.includes("New default branch")',"initialize default branch");
+ assert.equal(await ev('document.querySelector(".workspaceDialog select").value==="trunk"&&document.querySelector(".workspaceDialog select").disabled'),true);
+ assert.equal(await ev('[...document.querySelectorAll(".workspaceDialog button")].find(b=>b.textContent==="Create Workspace").disabled'),false);
+ await ev('Array.from(document.querySelectorAll(".workspaceDialog input")).at(-1).value="Synthetic workspace"');
+ await textClick('.workspaceDialog button','Create Workspace');
+ await until(()=>ghCreated,"empty repository create request");
+ assert.equal(ghCreated.initializeEmpty,true);assert.equal(ghCreated.branch,"trunk");assert.equal(ghCreated.create,true);
+ await wait('!!document.querySelector(".appDialog")',"synthetic link result");
  assert.deepEqual(errors,[]);console.log('Chromium workspace checks passed: localization, menu order, Reload state, mouse selection/panning, locks, group/reference, view tabs, cross-view history, auto layout, Notes, Unit Graph, draft, import, save boundary, conflict, drill, renderers and responsive inspector.');
 }finally{ws?.close();chrome.kill('SIGTERM');await Promise.race([new Promise(r=>chrome.once('exit',r)),pause(3000)]);server.closeAllConnections();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200})}
 

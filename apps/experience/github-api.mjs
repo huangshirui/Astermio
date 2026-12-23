@@ -102,7 +102,7 @@ export async function githubEndpoint(req,env,validateSnapshot,copyToCloud){
       if(!validName(b.name)&&b.create)throw new GitHubError("Enter a workspace name",422);
       if(b.create){
         if(!repo.private&&b.confirmPublic!==true)throw new GitHubError("Confirm public publication explicitly",422);
-        await gh.initialize(repo,branch,dir,b.snapshot||emptySnapshot(),b.name.trim(),validate)
+        await gh.initialize(repo,branch,dir,b.snapshot||emptySnapshot(),b.name.trim(),validate,b.initializeEmpty===true)
       }
       const snapshot=await gh.load(repo,branch,dir,validate);
       const existing=links.find(l=>l.repositoryId===repo.id&&l.directory===dir);
