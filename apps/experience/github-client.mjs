@@ -27,7 +27,8 @@ export function createGitHubClient(localOnly=false){
   function install(r){writable=!!r.writable;publicRepo=!!r.public;name=r.name||current()?.name||"";commit=r.head||"";if(current())current().name=name;updateHeader();workspaceOptions()}
   function nav(target,targetBranch=""){const url=new URL(location.href);url.searchParams.set("workspace",target);url.searchParams.delete("github");if(targetBranch)url.searchParams.set("branch",targetBranch);else url.searchParams.delete("branch");remember("workspace",target);location.href=url.href}
   async function preserve(){if(formDirty){await notice(tr("Invalid field"),tr("Correct invalid fields before saving"));return false}
-    if(workspaceDirty()){if(!await ask(tr("Unsaved changes"),tr("Keep the current draft locally and switch?"),tr("Keep draft & switch")))return false;await persistDraft();if(draftFailed){await notice(tr("Workspace error"),tr("Local draft could not be saved"));return false}}
+    if(workspaceDirty()&&!await ask(tr("Unsaved changes"),tr("Keep the current draft locally and switch?"),tr("Keep draft & switch")))return false;
+    if(workspaceDirty()||modelUndo.length||modelRedo.length){await persistDraft();if(!draftReady||draftFailed){await notice(tr("Workspace error"),tr("Local draft could not be saved"));return false}}
     return true
   }
   async function changeBranch(target){if(target===branch||!await preserve())return;await call("remember-branch",{branch:target});nav(workspace,target)}
