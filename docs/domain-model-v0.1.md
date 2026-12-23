@@ -66,7 +66,7 @@ Type 回答：**这个 Unit 是什么？**
 
 Canonical Model 不保存“六边形 / 圆柱”这种 UI 决策。Web 根据 Type 映射视觉形态。
 
-Workspace 可以扩展自定义 Type。当前 Experience 中，Type 定义包含属性字段及可选 `defaultColor`（十六进制 RGB）。创建 Unit 时记录这一初始展示默认值；已有 Unit 不随 Type 默认色变化而自动重着色。实际 Frame 色彩由独立 Layout 覆盖。用户界面统一称 Type，Schema 仅指技术结构定义。
+Workspace 可以扩展自定义 Type。当前 Experience 中，Type 定义包含属性字段及可选 `defaultColor`（十六进制 RGB）。创建 Unit 时记录这一初始展示默认值；已有 Unit 不随 Type 默认色变化而自动重着色。实际 Frame 色彩由独立 Layout 覆盖。用户界面统一称 Type，Schema 仅指技术结构定义。当前 Experience 格式以名称作为类型键：重命名在单个模型变更中同步 Type 定义、所有 Unit 的 type 以及 View 的 types 筛选；关系类型重命名同步 Relation 的 type 和 View 的 relations、hierarchy。禁止与同类别已有类型键冲突，保留对象 ID、属性和布局，不改变存储格式。
 
 ## 5. 包含关系（Containment）
 
