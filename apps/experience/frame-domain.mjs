@@ -54,6 +54,26 @@ function validateModel(m){
   }
   return true;
 }
+// Type names are the persisted keys in the current Experience format.
+// Rename all references in a single validated model snapshot; IDs of Units,
+// Relations and Views (and therefore their layout) remain unchanged.
+function renameType(model,kind,from,to){
+  validateModel(model);
+  if(!["units","relations"].includes(kind)) fail("Invalid Type category");
+  to=typeof to==="string"?to.trim():"";
+  if(!to||to.includes(",")) fail("Type name must be nonempty and cannot contain commas");
+  const keys=kind==="units"?["types"]:["relations","hierarchy"];
+  const names=new Set([...model[kind].map(x=>x.type),...model.views.flatMap(v=>keys.flatMap(k=>v[k]||[])),...(kind==="units"?model.schemas.map(s=>s.id):[])]);
+  if(!names.has(from)) fail("Type not found");
+  if(from===to)return model;
+  if(names.has(to))fail("Type already exists");
+  const next=clone(model);
+  for(const x of next[kind])if(x.type===from)x.type=to;
+  if(kind==="units")for(const s of next.schemas)if(s.id===from)s.id=to;
+  for(const v of next.views)for(const k of keys)if(v[k])v[k]=v[k].map(x=>x===from?to:x);
+  validateModel(next);
+  return next;
+}
 // Reports candidates; never guesses whether a legacy contains Relation is composition.
 function auditModel(raw){
   const units=index(raw.units,"Unit"),relations=index(raw.relations,"Relation");
@@ -281,6 +301,6 @@ function projectRelationEdges(relations,frames,parents,layouts={},visible=null,d
 }
 
 
-return {FORMAT,validateModel,auditModel,migrateModel,semanticDescendants,projectScope,primaryId,childFrameId,emptyLayout,validateLayout,migrateLayout,projectFrames,projectRelationEdges,routeKey};
+return {FORMAT,validateModel,renameType,auditModel,migrateModel,semanticDescendants,projectScope,primaryId,childFrameId,emptyLayout,validateLayout,migrateLayout,projectFrames,projectRelationEdges,routeKey};
 }
-export const {FORMAT,validateModel,auditModel,migrateModel,semanticDescendants,projectScope,primaryId,childFrameId,emptyLayout,validateLayout,migrateLayout,projectFrames,projectRelationEdges,routeKey}=createFrameDomain();
+export const {FORMAT,validateModel,renameType,auditModel,migrateModel,semanticDescendants,projectScope,primaryId,childFrameId,emptyLayout,validateLayout,migrateLayout,projectFrames,projectRelationEdges,routeKey}=createFrameDomain();
